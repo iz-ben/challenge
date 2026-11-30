@@ -1,6 +1,6 @@
 # Workers Deployment Troubleshooting Agent: delivery plan
 
-Status: planning only. No application, Cloudflare resources, credentials, or live deployment have been created by this plan.
+Status: implementation started. A runnable deterministic foundation, session state, sanitized fixtures, embedding-ranking primitive, and credential-free CI are implemented. Real-model inference, production abuse controls, and live deployment remain pending; no Cloudflare resources or credentials have been created.
 
 ## 1. Goal and boundaries
 
@@ -74,10 +74,10 @@ Each phase depends on the applicable earlier phases. Owner labels distinguish im
 1. [ ] **Implementation:** Preserve the AI-assisted development transcript starting with the planning prompt that begins "Planning a Workers deployment troubleshooting agent."
 2. [ ] **User:** Export each Copilot session using `/share file`; keep originals privately, review for secrets, and commit a clearly labeled submission excerpt. Do not include earlier job-application discussion.
 3. [ ] **Implementation:** Document transcript scope and any redactions; preserve unsuccessful approaches and corrections, not just final prompts.
-4. [ ] **Implementation:** Scaffold a TypeScript Worker with a SQLite Durable Object using Cloudflare's supported tooling, without deploying yet. Integrate into this repository rather than creating a nested repository.
-5. [ ] **Implementation:** Add Agents SDK and only required UI, parsing, schema-validation, and test dependencies; commit the lockfile.
-6. [ ] **Implementation:** Ignore `.dev.vars`, `.env` secret files, local Wrangler state, dependency directories, and build output.
-7. [ ] **Implementation:** Define scripts for development, generated Worker types, type checking, linting, tests, evaluations, build, and deployment.
+4. [x] **Implementation:** Scaffold a TypeScript Worker with a SQLite Durable Object using Cloudflare's supported tooling, without deploying yet. Integrate into this repository rather than creating a nested repository.
+5. [x] **Implementation:** Add Agents SDK and only required UI, parsing, schema-validation, and test dependencies; commit the lockfile.
+6. [x] **Implementation:** Ignore `.dev.vars`, `.env` secret files, local Wrangler state, dependency directories, and build output.
+7. [x] **Implementation:** Define scripts for development, generated Worker types, type checking, linting, tests, evaluations, build, and deployment.
 
 ### Phase B: configuration and account readiness
 
@@ -86,11 +86,11 @@ Each phase depends on the applicable earlier phases. Owner labels distinguish im
 10. [ ] **User:** In **Workers & Pages**, configure the account's `workers.dev` subdomain if it does not already exist. Use `workers-triage.<account-subdomain>.workers.dev` as the intended demo URL.
 11. [ ] **User:** Review Workers, Durable Objects, and Workers AI quotas. Start on Workers Free if adequate; SQLite Durable Objects and Workers AI are available on Free. Upgrade only after approving costs or if observed requirements exceed quotas.
 12. [ ] **User:** Open **Workers AI**, complete any required onboarding/terms, and confirm the two selected models are available to the account.
-13. [ ] **Implementation:** Pin a tested Wrangler version and set the compatibility date to the implementation date, rather than continually changing it.
-14. [ ] **Implementation:** Configure `nodejs_compat`, the `AI` binding, the agent Durable Object binding, and static assets.
-15. [ ] **Implementation:** Declare the Durable Object class using SQLite storage. Use the supported class-exports configuration or legacy migrations, never both. Keep future state changes backward-compatible.
-16. [ ] **Implementation:** Configure asset routing so `/api/*` and any agent/WebSocket routes reach the Worker rather than returning the UI.
-17. [ ] **Implementation:** Use a single production configuration initially. If adding staging, use a distinct Worker and state namespace and explicitly define non-inherited bindings.
+13. [x] **Implementation:** Pin a tested Wrangler version and set the compatibility date to the implementation date, rather than continually changing it.
+14. [x] **Implementation:** Configure `nodejs_compat`, the `AI` binding, the agent Durable Object binding, and static assets.
+15. [x] **Implementation:** Declare the Durable Object class using SQLite storage. Use the supported class-exports configuration or legacy migrations, never both. Keep future state changes backward-compatible.
+16. [x] **Implementation:** Configure asset routing so `/api/*` and any agent/WebSocket routes reach the Worker rather than returning the UI.
+17. [x] **Implementation:** Use a single production configuration initially. A separate credential-free `local` environment explicitly declares its state bindings and intentionally omits remote AI.
 18. [ ] **User:** Create the scoped deployment token described in section 4 and store it in the protected GitHub environment.
 
 ### Phase C: fixtures, classifier, and deterministic checks
@@ -98,8 +98,8 @@ Each phase depends on the applicable earlier phases. Owner labels distinguish im
 19. [ ] **Implementation:** Create a small labeled corpus with several representative examples per supported class, plus unsupported and ambiguous cases.
 20. [ ] **Implementation:** Give each fixture sanitized error text, Wrangler configuration, deployment context, expected class/disposition, required evidence, and source references.
 21. [ ] **Implementation:** Separate reference examples, threshold-tuning cases, and held-out evaluation cases. Avoid near-duplicate leakage between sets.
-22. [ ] **Implementation:** Parse both TOML and JSON/JSONC safely; reject malformed input with an actionable message.
-23. [ ] **Implementation:** Extract relevant fields without executing configuration, resolving arbitrary includes, or accepting user-controlled fetch targets.
+22. [x] **Implementation:** Parse both TOML and JSON/JSONC safely; reject malformed input with an actionable message.
+23. [x] **Implementation:** Extract relevant fields without executing configuration, resolving arbitrary includes, or accepting user-controlled fetch targets.
 24. [ ] **Implementation:** Implement supported Wrangler environment/binding semantics using curated official references; do not assume every binding inherits from the top level.
 25. [ ] **Implementation:** Implement read-only tools for configuration validation, effective-environment inspection, binding comparisons, and curated guidance lookup.
 26. [ ] **Implementation:** Generate reference embeddings with the same classification task prefix and dimensions as query embeddings.
@@ -141,7 +141,7 @@ Each phase depends on the applicable earlier phases. Owner labels distinguish im
 
 ### Phase F: testing and evaluations
 
-56. [ ] **Implementation:** Add unit tests for parsing, environment selection, bindings, similarity abstention, and routing boundaries.
+56. [x] **Implementation:** Add unit tests for parsing, environment selection, bindings, similarity abstention, and routing boundaries.
 57. [ ] **Implementation:** Add Workers-runtime integration tests for the agent loop, session isolation, memory persistence/reset, expiry, and provider/tool failures.
 58. [ ] **Implementation:** Test malformed/oversized input, prompt injection in logs, missing evidence, overlapping symptoms, unauthorized session access, and invalid/replayed Turnstile submissions.
 59. [ ] **Implementation:** Run deterministic CI using model stubs; clearly separate it from real-model evaluation.
@@ -153,7 +153,7 @@ Each phase depends on the applicable earlier phases. Owner labels distinguish im
 
 ### Phase G: deployment and Cloudflare configuration
 
-65. [ ] **Implementation:** Create `.github/workflows/ci.yml` for pull requests and pushes to `main`: `contents: read`, commit-SHA-pinned actions, a pinned Node version, `npm ci`, type checking, linting, tests, evaluation-data validation, and build.
+65. [x] **Implementation:** Create `.github/workflows/ci.yml` for pull requests and pushes to `main`: `contents: read`, commit-SHA-pinned actions, a pinned Node version, `npm ci`, type checking, linting, tests, evaluation-data validation, and build.
 66. [ ] **User:** Enable GitHub Actions and configure the `production` environment with `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` secrets. Restrict it to `main`; deployment is explicitly initiated through **Actions > Deploy production > Run workflow**. Protect `main` with required CI checks before merging.
 67. [ ] **Implementation:** Do not expose deployment credentials to pull-request jobs or use privileged workflows on untrusted contributions. Keep paid real-model evaluation separately approved.
 68. [ ] **Implementation:** Run a local build and Wrangler deployment dry run. A dry run checks packaging, not live permissions or model access.
