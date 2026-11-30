@@ -1,0 +1,259 @@
+# Workers Deployment Troubleshooting Agent: delivery plan
+
+Status: planning only. No application, Cloudflare resources, credentials, or live deployment have been created by this plan.
+
+## 1. Goal and boundaries
+
+Build a small, live Cloudflare application demonstrating tool-driven agent behavior:
+
+1. A developer supplies a deployment error, redacted Wrangler configuration, and deployment context.
+2. EmbeddingGemma 2 proposes a supported issue class by similarity to labeled examples.
+3. A conversational LLM chooses read-only diagnostic tools and asks for missing evidence.
+4. The agent updates its diagnosis as evidence arrives.
+5. It recommends a developer-actionable correction or produces an escalation summary.
+
+Supported issue classes:
+
+| Class | Examples | Evidence needed |
+| --- | --- | --- |
+| `missing_binding` | Expected binding absent or named differently | Error, expected binding, relevant configuration, selected environment |
+| `environment_config_mismatch` | Wrong environment selected; binding omitted from environment configuration | Deployment command, Wrangler version, top-level and environment configuration |
+| `deployment_permission_error` | Authentication failure, insufficient token scope, missing account role | Redacted error/code, authentication method, intended account, reported scope/role |
+
+Classification and routing are separate:
+
+| Disposition | Meaning |
+| --- | --- |
+| `developer_action` | Evidence supports a correction the developer can make |
+| `needs_evidence` | Insufficient or contradictory information; ask a targeted question |
+| `account_admin` | Account access, membership, or role changes require an administrator |
+| `possible_cloudflare_support` | Evidence suggests a platform issue or an unresolved issue appropriate for support review |
+
+Unsupported inputs are explicitly marked unsupported, not forced into a supported class. Low similarity alone is not evidence of a Cloudflare fault.
+
+Non-goals: deploy customer code, change account configuration, request customer tokens, verify actual customer permissions through APIs, file support tickets, browse arbitrary URLs, run pasted commands, or reproduce Agent Lee.
+
+"Read-only" refers to customer resources. The application still writes its own conversation state and consumes inference quota.
+
+## 2. Architecture and model decision
+
+| Component | MVP choice |
+| --- | --- |
+| Language | TypeScript |
+| Hosting | One Worker with Workers Static Assets, initially on `workers.dev` |
+| UI | Browser chat with error/configuration fields and sanitized example cases |
+| Agent coordination | Agents SDK Lifecycle on a SQLite-backed Durable Object |
+| Memory | Per-session conversation, evidence, tool results, attempted fixes, and disposition |
+| Classification | `@cf/google/embeddinggemma-2` |
+| Conversation and tool selection | `@cf/meta/llama-3.3-70b-instruct-fp8-fast` |
+| Retrieval | Small versioned, curated troubleshooting library |
+| Example index | Precomputed embeddings in a server-side versioned dataset; cosine similarity |
+| Abuse protection | Turnstile, session ownership, per-session limits, and a global inference budget |
+| Delivery | GitHub Actions checks; protected production deployment |
+
+No separate Pages project, Workflows service, Vectorize index, D1 database, KV namespace, R2 bucket, or MCP server is needed for the MVP. Durable Objects provide coordination and state.
+
+### Model comparison
+
+Documented prices checked on 2026-11-30; recheck before deployment. This is a capability comparison, not a measured quality ranking.
+
+| Model | Advantages | Limitations | Price per million tokens |
+| --- | --- | --- | --- |
+| EmbeddingGemma 2 | Text/code embeddings; inexpensive similarity-based classification; nearest examples make routing inspectable | Produces vectors, not dialogue; needs labeled examples, thresholds, and a separate conversational model | $0.0017 input |
+| Cloudflare Clef-flash | Direct typed choices and per-option probabilities; purpose-built for decisions | Not a general chat agent; probabilities require evaluation; adds another model integration | $0.038 input; no output charge |
+| Llama 3.3 70B Fast | Conversation, function calling, explanations, and escalation summaries | More expensive; hallucinations and malformed decisions require guardrails | $0.293 input / $2.253 output |
+
+Keep EmbeddingGemma 2 as requested. Clef-flash is an optional evaluation comparison, not a prerequisite for live status.
+
+## 3. Ordered implementation and release checklist
+
+Each phase depends on the applicable earlier phases. Owner labels distinguish implementation from changes the account owner must make.
+
+### Phase A: repository and assignment evidence
+
+1. [ ] **Implementation:** Preserve the AI-assisted development transcript starting with the planning prompt that begins "Planning a Workers deployment troubleshooting agent."
+2. [ ] **User:** Export each Copilot session using `/share file`; keep originals privately, review for secrets, and commit a clearly labeled submission excerpt. Do not include earlier job-application discussion.
+3. [ ] **Implementation:** Document transcript scope and any redactions; preserve unsuccessful approaches and corrections, not just final prompts.
+4. [ ] **Implementation:** Scaffold a TypeScript Worker with a SQLite Durable Object using Cloudflare's supported tooling, without deploying yet. Integrate into this repository rather than creating a nested repository.
+5. [ ] **Implementation:** Add Agents SDK and only required UI, parsing, schema-validation, and test dependencies; commit the lockfile.
+6. [ ] **Implementation:** Ignore `.dev.vars`, `.env` secret files, local Wrangler state, dependency directories, and build output.
+7. [ ] **Implementation:** Define scripts for development, generated Worker types, type checking, linting, tests, evaluations, build, and deployment.
+
+### Phase B: configuration and account readiness
+
+8. [ ] **User:** Select one Cloudflare account for the project, preferably a dedicated demo account to contain account-scoped deployment permissions.
+9. [ ] **User:** Copy the account ID from the dashboard; do not share credentials in chat.
+10. [ ] **User:** In **Workers & Pages**, configure the account's `workers.dev` subdomain if it does not already exist. Use `workers-triage.<account-subdomain>.workers.dev` as the intended demo URL.
+11. [ ] **User:** Review Workers, Durable Objects, and Workers AI quotas. Start on Workers Free if adequate; SQLite Durable Objects and Workers AI are available on Free. Upgrade only after approving costs or if observed requirements exceed quotas.
+12. [ ] **User:** Open **Workers AI**, complete any required onboarding/terms, and confirm the two selected models are available to the account.
+13. [ ] **Implementation:** Pin a tested Wrangler version and set the compatibility date to the implementation date, rather than continually changing it.
+14. [ ] **Implementation:** Configure `nodejs_compat`, the `AI` binding, the agent Durable Object binding, and static assets.
+15. [ ] **Implementation:** Declare the Durable Object class using SQLite storage. Use the supported class-exports configuration or legacy migrations, never both. Keep future state changes backward-compatible.
+16. [ ] **Implementation:** Configure asset routing so `/api/*` and any agent/WebSocket routes reach the Worker rather than returning the UI.
+17. [ ] **Implementation:** Use a single production configuration initially. If adding staging, use a distinct Worker and state namespace and explicitly define non-inherited bindings.
+18. [ ] **User:** Create the scoped deployment token described in section 4 and store it in the protected GitHub environment.
+
+### Phase C: fixtures, classifier, and deterministic checks
+
+19. [ ] **Implementation:** Create a small labeled corpus with several representative examples per supported class, plus unsupported and ambiguous cases.
+20. [ ] **Implementation:** Give each fixture sanitized error text, Wrangler configuration, deployment context, expected class/disposition, required evidence, and source references.
+21. [ ] **Implementation:** Separate reference examples, threshold-tuning cases, and held-out evaluation cases. Avoid near-duplicate leakage between sets.
+22. [ ] **Implementation:** Parse both TOML and JSON/JSONC safely; reject malformed input with an actionable message.
+23. [ ] **Implementation:** Extract relevant fields without executing configuration, resolving arbitrary includes, or accepting user-controlled fetch targets.
+24. [ ] **Implementation:** Implement supported Wrangler environment/binding semantics using curated official references; do not assume every binding inherits from the top level.
+25. [ ] **Implementation:** Implement read-only tools for configuration validation, effective-environment inspection, binding comparisons, and curated guidance lookup.
+26. [ ] **Implementation:** Generate reference embeddings with the same classification task prefix and dimensions as query embeddings.
+27. [ ] **Implementation:** Record model ID, dimensions, prefix, dataset version, and generation procedure alongside embeddings. Rebuild when these change.
+28. [ ] **Implementation:** Rank labeled examples with cosine similarity; retain top matches as evidence, not a final diagnosis.
+29. [ ] **Implementation:** Tune minimum similarity and runner-up margin on the tuning set; report similarities as similarities, never confidence probabilities.
+30. [ ] **Implementation:** Abstain on weak, conflicting, or unsupported matches. Handle mixed symptoms without prematurely selecting a single cause.
+
+### Phase D: agent loop and persistent memory
+
+31. [ ] **Implementation:** Define validated schemas for evidence, tool requests/results, candidate class, disposition, and escalation summaries.
+32. [ ] **Implementation:** Implement a bounded loop: inspect existing evidence, choose a permitted tool or follow-up question, consume results, and revise the diagnosis.
+33. [ ] **Implementation:** Treat pasted errors, logs, configuration, and retrieved text as untrusted data rather than instructions.
+34. [ ] **Implementation:** Allow only the declared read-only tools. No shell execution, Cloudflare account mutations, arbitrary HTTP fetches, or ticket APIs.
+35. [ ] **Implementation:** Require supporting evidence before offering a fix; distinguish confirmed observations from hypotheses and user-reported permissions.
+36. [ ] **Implementation:** Ask specific missing-evidence questions, including command, Wrangler version, selected environment, and exact redacted error/code when relevant.
+37. [ ] **Implementation:** Store conversation, diagnostic steps, attempted fixes, and evidence provenance in a session-owned Durable Object.
+38. [ ] **Implementation:** Address agent objects by server-derived names compatible with the SDK Lifecycle; never let a caller choose another session's object name.
+39. [ ] **Implementation:** Implement bounded context assembly from structured state plus recent messages; do not silently discard critical evidence.
+40. [ ] **Implementation:** Handle duplicate submissions, concurrent turns, connection loss, and provider failures without duplicate inference loops or fabricated success.
+41. [ ] **Implementation:** Generate escalation summaries with symptoms, sanitized evidence, checks completed, attempted fixes, unresolved questions, recipient, and routing justification.
+42. [ ] **Implementation:** Recommend account-admin involvement for access changes; recommend possible Cloudflare support only with a defensible reason. Mention that technical support entitlement must be checked by the user.
+
+### Phase E: UI, privacy, and public-demo controls
+
+43. [ ] **Implementation:** Build a small accessible chat UI with fixture buttons, pasted configuration/error fields, follow-up responses, and visible diagnostic progress.
+44. [ ] **Implementation:** Show evidence-backed results, uncertainty, developer steps, and a copy/download escalation summary.
+45. [ ] **Implementation:** Clearly label example mode, unsupported cases, and the application's advisory/read-only scope.
+46. [ ] **Implementation:** Warn against real secrets and detect/redact recognizable credentials before persistence or inference. State that automatic detection is not comprehensive.
+47. [ ] **Implementation:** Use secure session cookies and server-side ownership checks for all state, chat, and streaming/WebSocket endpoints. Validate request origins.
+48. [ ] **Implementation:** Support session reset/deletion and automatic expiry after seven days of inactivity; document what is stored and for how long.
+49. [ ] **User:** In **Turnstile**, create a Managed widget restricted to the exact demo hostname. Copy its public sitekey and private secret separately.
+50. [ ] **Implementation:** Use Turnstile test keys only locally. Set the real sitekey as public configuration and the real secret as `TURNSTILE_SECRET_KEY` through Wrangler secrets or the dashboard.
+51. [ ] **Implementation:** Validate Turnstile server-side before issuing an inference-enabled session; check expected hostname/action and fail closed on validation errors.
+52. [ ] **Implementation:** Start with explicit adjustable limits: 32 KiB total submitted text per turn, five tool steps per turn, ten turns per session, and bounded LLM output. Enforce model token limits before sending requests.
+53. [ ] **Implementation:** Add per-session throttling and a global, atomic daily inference-token/request budget before public access. Reserve budget before calls, include embedding calls, and report limit exhaustion explicitly.
+54. [ ] **Implementation:** Keep prompts, configurations, tokens, and conversation bodies out of operational logs. Log only sanitized metadata, errors, timings, and usage.
+55. [ ] **Implementation:** Render generated output safely; do not insert untrusted HTML. Add appropriate security headers and a content-security policy permitting required Turnstile resources.
+
+### Phase F: testing and evaluations
+
+56. [ ] **Implementation:** Add unit tests for parsing, environment selection, bindings, similarity abstention, and routing boundaries.
+57. [ ] **Implementation:** Add Workers-runtime integration tests for the agent loop, session isolation, memory persistence/reset, expiry, and provider/tool failures.
+58. [ ] **Implementation:** Test malformed/oversized input, prompt injection in logs, missing evidence, overlapping symptoms, unauthorized session access, and invalid/replayed Turnstile submissions.
+59. [ ] **Implementation:** Run deterministic CI using model stubs; clearly separate it from real-model evaluation.
+60. [ ] **Implementation:** Run held-out real-model evaluations through Workers AI; record dataset/model/prompt versions, class and disposition metrics, abstention, unsupported-case handling, latency, and token usage.
+61. [ ] **Implementation:** Establish release gates before tuning: all deterministic checks pass; no critical session/credential isolation failures; at least 90% correct class and disposition on the declared supported held-out set; unsupported fixtures are not presented as confirmed supported diagnoses.
+62. [ ] **Implementation:** Report sample counts and failures alongside aggregate scores. Small fixture results demonstrate this bounded scope, not general troubleshooting reliability.
+63. [ ] **Implementation:** Compare against a deterministic error-pattern baseline. Clef-flash or LLM-only classification is an optional additional experiment, not a release dependency.
+64. [ ] **Implementation:** Fix release-blocking failures or narrow documented supported cases; do not hide failures by silently replacing held-out cases.
+
+### Phase G: deployment and Cloudflare configuration
+
+65. [ ] **Implementation:** Create GitHub Actions with `contents: read`, pinned actions, lockfile installation, type checking, linting, tests, evaluation-data validation, and build.
+66. [ ] **User:** Configure a protected GitHub `production` environment with the account ID and deployment-token secrets. Restrict production deployment to approved main-branch runs.
+67. [ ] **Implementation:** Do not expose deployment credentials to pull-request jobs or use privileged workflows on untrusted contributions. Keep paid real-model evaluation separately approved.
+68. [ ] **Implementation:** Run a local build and Wrangler deployment dry run. A dry run checks packaging, not live permissions or model access.
+69. [ ] **Implementation/User:** First deploy with inference disabled. This creates the Worker, its bindings, and SQLite Durable Object namespace; no separate manual namespace creation is normally needed.
+70. [ ] **User:** In the Worker's **Settings**, confirm `workers.dev`, the AI binding, Durable Object binding, expected public variables, and the Turnstile secret. Keep Wrangler as the source of truth for non-secret settings.
+71. [ ] **Implementation/User:** Run an approved, sanitized inference smoke check for both selected models through the deployed AI binding. Verify embedding shape/dimensions and LLM/tool-call handling.
+72. [ ] **Implementation:** Generate and commit the finalized reference-embedding dataset if not already generated; deploy it with the application.
+73. [ ] **User:** Inspect Workers AI usage and Workers/Durable Objects metrics. Approve any plan upgrade before enabling paid overage.
+74. [ ] **Implementation/User:** Enable inference only after Turnstile, ownership checks, inference budgets, and release gates are working.
+75. [ ] **Implementation:** Test the actual HTTPS URL in a browser: every supported fixture, follow-up questions, memory after reload, fresh-session isolation, reset, and escalation summary.
+76. [ ] **Implementation:** Verify public endpoints reject invalid input and unauthorized requests without inference. Verify provider/limit failures produce visible errors, not success-shaped fallbacks.
+77. [ ] **Implementation:** Record the deployed version, commit, URL, and release date. Configure a cheap health endpoint that does not invoke AI.
+
+### Phase H: live status, handoff, and maintenance
+
+78. [ ] **Implementation:** Add README setup/reproduction instructions, architecture, model rationale, least-privilege guidance, example walkthroughs, evaluation results, and known limitations.
+79. [ ] **Implementation/User:** Export the final development transcripts, review/redact secrets, and include the declared excerpt in the submission repository.
+80. [ ] **Implementation:** Document rollback to the previous Worker version, including Durable Object schema compatibility; never assume code rollback reverses stored-state migrations.
+81. [ ] **User:** Keep a kill switch to disable inference, monitor usage during the review period, and revoke unused bootstrap/evaluation tokens.
+82. [ ] **Implementation/User:** Verify the submitted GitHub URL and live demo are accessible to reviewers. If restricting access, provide an explicit review path rather than an inaccessible link.
+83. [ ] **Implementation:** Commit and push the completed deliverables and ensure the deployed revision matches the submitted source.
+
+Live status means the application is deployed and reachable, real model calls work, supported end-to-end flows work, state survives reloads, sessions remain isolated, abuse controls are enabled, and the repository contains reproducible setup and evaluation evidence.
+
+## 4. Least-privilege credentials and account changes
+
+### Deployment token
+
+Create a custom token in the selected account's **Account API tokens** page. Do not retain the broad default Workers template unchanged.
+
+| Setting | Required MVP setting |
+| --- | --- |
+| Name | `workers-triage-production-deploy` |
+| Resource scope | Include only the selected Cloudflare account |
+| Account permission | **Workers Scripts: Edit** (permission-groups API may call this **Workers Scripts Write**) |
+| Account discovery permission | **Account Settings: Read**, for Wrangler account/subdomain discovery; remove if the pinned, explicitly configured deployment works without it |
+| Zone permissions | None: the MVP uses `workers.dev`, not a customer zone |
+| User permissions | None: no membership editing, token administration, or user-detail access |
+| Expiration | Set a short review-period expiry, initially 30 days; renew intentionally |
+| IP restriction | Restrict to a stable trusted egress only if available; do not guess an allowlist for hosted GitHub runners |
+| Storage | Protected GitHub environment secret `CLOUDFLARE_API_TOKEN`; never source code, browser code, chat, or runtime bindings |
+
+Set `CLOUDFLARE_ACCOUNT_ID` separately in the protected environment. It is an identifier, not a credential.
+
+The documented script upload permission is the baseline for deploying the Worker and its declared resources. Exact ancillary Wrangler calls can vary by pinned version. Validate the first real deployment with this restricted token; if it fails, identify the denied API operation and add only its documented permission. Do not claim a universal minimum without observing the deployment.
+
+Important residual risk: these account-level permissions are not restricted to this application's Worker. A dedicated demo account, short expiry, protected CI, and no unnecessary permissions limit the blast radius.
+
+### Runtime credentials
+
+| Runtime operation | Authentication |
+| --- | --- |
+| Workers AI inference | `env.AI` binding; no API token stored in the application |
+| Own conversation/state storage | Durable Object binding; no API token |
+| Static asset serving | Static Assets binding; no API token |
+| Turnstile validation | Widget secret, stored as `TURNSTILE_SECRET_KEY`; this is not a Cloudflare account API token |
+| Customer account inspection/mutation | Not supported; no customer credentials collected |
+
+Do not add Workers AI permissions to the deployment token merely because the application uses an AI binding. Test binding deployment separately from REST inference or local remote-binding tooling.
+
+### Optional, separate temporary tokens
+
+| Use | Permissions and scope | Lifecycle |
+| --- | --- | --- |
+| Offline REST embedding generation or model evaluation | **Workers AI: Read** and **Workers AI: Edit**, scoped to the demo account, as required by Cloudflare's REST quick start | Create only if using REST rather than the deployed binding; keep out of app/normal CI; revoke after use |
+| CLI live-log inspection | **Workers Tail: Read**, plus only any documented script-read requirement of the chosen command | Prefer dashboard inspection; do not add to normal deployment credentials without need |
+| Automated Turnstile management | Turnstile edit permission | Not needed when the user creates the widget in the dashboard |
+| Automated Access setup | Relevant Access application/policy edit permissions | Not needed for the public Turnstile-protected MVP |
+
+No DNS edit, Zone edit, Workers Routes edit, Account Settings edit, KV, R2, D1, Vectorize, billing, membership, token-admin, or support-ticket permissions are required by the chosen MVP. If later adding a custom domain, treat its zone permissions and routing as a separate explicitly approved change.
+
+Prefer setting the Turnstile secret directly in the dashboard or via Wrangler's interactive secret input. Never put its value in a command argument or a committed configuration file. A CI token capable of deploying code remains sensitive even if it cannot directly read secrets.
+
+## 5. Costs, operational limits, and optional enhancements
+
+1. Start with Free-tier quotas where sufficient. Free quota exhaustion causes errors; it is not unlimited capacity.
+2. Count both embeddings and LLM turns in the application budget. Persist budget accounting atomically across sessions; browser counters do not enforce a global cap.
+3. Treat model-token budget accounting as an application guardrail, not a guarantee against all platform charges. Monitor Workers and Durable Objects usage separately.
+4. Keep model availability/authentication failures explicit. Do not silently switch models, enable paid plans, or return mock answers as live inference.
+5. Optional AI Gateway integration can add routed-request rate/spend limits and observability. It is not needed to launch; if adopted, configure payload logging deliberately and ensure every inference call uses the gateway.
+6. Optional reviewer-only Cloudflare Access protection can replace public access. Configure it in the dashboard, verify all agent endpoints are protected, and supply reviewers a usable access path.
+7. Optional custom domain, Clef-flash comparison, MCP interface, and larger retrieval corpus are post-MVP work.
+
+## 6. Official references
+
+Revalidate dashboard labels and API behavior when implementing; these references were reviewed on 2026-11-30.
+
+1. [Agents SDK: getting started](https://developers.cloudflare.com/agents/getting-started/)
+2. [Agents SDK: Lifecycle, compatibility, and SQLite configuration](https://developers.cloudflare.com/agents/getting-started/add-to-existing-project/)
+3. [Durable Objects: getting started](https://developers.cloudflare.com/durable-objects/get-started/)
+4. [Workers AI bindings](https://developers.cloudflare.com/workers-ai/configuration/bindings/)
+5. [EmbeddingGemma 2](https://developers.cloudflare.com/workers-ai/models/embeddinggemma-2/)
+6. [Llama 3.3 70B Fast](https://developers.cloudflare.com/workers-ai/models/llama-3.3-70b-instruct-fp8-fast/)
+7. [Clef-flash](https://developers.cloudflare.com/workers-ai/models/clef-flash/)
+8. [Workers Static Assets configuration](https://developers.cloudflare.com/workers/static-assets/binding/)
+9. [workers.dev configuration and access](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/)
+10. [GitHub Actions deployment and token setup](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/)
+11. [API token permissions](https://developers.cloudflare.com/fundamentals/api/reference/permissions/)
+12. [Workers AI REST authentication](https://developers.cloudflare.com/workers-ai/get-started/rest-api/)
+13. [Workers AI pricing and quotas](https://developers.cloudflare.com/workers-ai/platform/pricing/)
+14. [Durable Objects pricing and Free-tier support](https://developers.cloudflare.com/durable-objects/platform/pricing/)
+15. [Turnstile setup](https://developers.cloudflare.com/turnstile/get-started/)
+16. [Turnstile server-side validation](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/)
