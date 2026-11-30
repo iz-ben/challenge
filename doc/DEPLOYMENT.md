@@ -1,6 +1,24 @@
 # Manual production releases
 
-The workflow is implemented, **not yet exercised against GitHub/Cloudflare**. No deployment has been attempted. It deploys the current `main` commit with inference explicitly disabled; it cannot enable the agent. Account setup, genuine widget/model checks, and release browser/observability gates remain separate work.
+The first disabled-inference **CLI bootstrap succeeded**. The GitHub deployment workflow is implemented but **not yet exercised**; production protections and the scoped Editor-token transition remain pending. The workflow deploys the current `main` commit with inference explicitly disabled; it cannot enable the agent. Genuine widget/model checks and release browser/observability gates remain separate work.
+
+## Bootstrap receipt (2026-11-30)
+
+| Field | Observed value |
+| --- | --- |
+| Public deterministic preview | https://workers-triage.leobenkim.workers.dev |
+| Deployed source commit/version tag | `cf033c6e14bc8092ffdcb211b8c2806a64311db3` |
+| Worker version UUID | `34eee639-640a-4a43-a6ce-98ba1ef9d56f` |
+| Source CI | [Successful main run](https://github.com/iz-ben/challenge/actions/runs/46457522145) |
+| Deployment path | Approved local CLI bootstrap, not GitHub Actions |
+| Health checked | `2026-11-30T16:21:02.517Z`: exact revision, `status: ok`, deterministic mode, `inferenceEnabled: false` |
+| HTTPS/API checks completed | `2026-11-30T16:21:43.348Z` |
+
+Wrangler reported `TRIAGE`, `DEMO_CONTROLS`, `AI`, and `ASSETS` bindings. Genuine HTTPS checks verified the preview page/CSP, missing-cookie 401, secure cookie creation, known synthetic fixture exposure, disabled chat 503, unconfigured Turnstile challenge 503, cross-origin rejection 403, malformed evidence rejection 400, and the staging fixture's deterministic `environment_config_mismatch` / `developer_action` result. A separate snapshot request restored the stored turn; delete followed by another snapshot returned empty history. The smoke session was reset.
+
+These were live HTTP checks, not browser automation. No embedding, Llama, Siteverify, or REST evaluation request was made. The AI binding's functionality, real widget, browser flows, expiry/concurrency/abuse behavior, observability notifications, actual token scope/expiry, and protected GitHub release remain unverified. An `AI` binding appearing in deployment output is not proof of model access.
+
+Next configure GitHub protections below, create a per-Worker Editor deployment token, and verify a normal manual update with it before revoking bootstrap access. Do not copy the bootstrap credential into GitHub or enable inference. This receipt describes the source revision above; later documentation-only commits are not yet deployed.
 
 ## One-time setup
 

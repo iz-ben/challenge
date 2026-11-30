@@ -153,3 +153,23 @@ next
 ```text
 next
 ```
+
+## 23. Disabled-inference bootstrap after deployment workflow merge
+
+```text
+next
+```
+
+Setup decision form responses:
+
+```text
+github_setup=Needs setup
+worker_setup=Not created yet
+release_action=Credentials are securely configured; proceed with the disabled-inference release
+```
+
+After the credential check reported no deployment token:
+
+```text
+refresh zshrc
+```

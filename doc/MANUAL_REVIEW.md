@@ -2,9 +2,18 @@
 
 Run commands from the repository root; code and artifact paths below are relative to it. See the [delivery plan](plan.md) for account setup.
 
-The current milestone is **Manual production deployment review** below. Earlier milestone instructions remain for reproducibility.
+The current milestone is **Disabled-inference bootstrap review** below. Earlier milestone instructions remain for reproducibility.
 
-Gemma is selected for a curated synthetic demo, with no customer usage expected. Six known REST agent flows passed. Turnstile, budgets, gated widget/chat UI, and manual release workflow are implemented; real-widget/deployed checks and deployment remain unfinished. Historical research failures are preserved.
+Gemma is selected for a curated synthetic demo, with no customer usage expected. Six known REST agent flows passed. Turnstile, budgets, gated widget/chat UI, and manual release workflow are implemented. The disabled-inference CLI bootstrap and basic genuine HTTPS/session checks passed; real-widget/deployed-inference checks and protected GitHub release remain unfinished. Historical research failures are preserved.
+
+## Disabled-inference bootstrap review
+
+1. Compare `docs/disabled-bootstrap-receipt` against merged `main`. Changes are documentation-only: no code, variables, migration, index, threshold, model report, or workflow change. Review the [bootstrap receipt](DEPLOYMENT.md#bootstrap-receipt-2026-11-30) and distinguish its deployed source SHA from this later documentation commit.
+2. Open `https://workers-triage.leobenkim.workers.dev/api/health`: expect revision `cf033c6e14bc8092ffdcb211b8c2806a64311db3`, `status: ok`, `mode: deterministic-foundation`, and `inferenceEnabled: false` until a later approved release. This is a cheap no-AI request. The recorded version UUID is `34eee639-640a-4a43-a6ce-98ba1ef9d56f`, not the source SHA.
+3. Optionally inspect the public deterministic preview manually using synthetic examples only. Agent mode must remain unavailable. Try staging, inspect, reload, and delete; do not paste actual credentials or customer data. Automated live HTTP checks already verified the staging class/disposition, stored-turn snapshot, and empty snapshot after deletion, but no real browser automation has been run against the deployed URL.
+4. Verify the receipt's scope: secure-cookie creation, missing-cookie 401, cross-origin 403, malformed-input 400, disabled-chat 503, unconfigured-challenge 503, and page CSP were checked over genuine HTTPS. These are not enabled-agent, Siteverify, broad abuse/expiry/concurrency, or observability-notification results.
+5. Before another production release, configure main-only/reviewer-protected GitHub `production`, the public `DEMO_URL`, and a separate per-Worker Editor account/token secret. Do not put bootstrap Admin or REST AI credentials into that environment. Verify a normal manual update with the scoped token, then revoke bootstrap access. The GitHub CLI remains unauthenticated; no environment protections were verified or changed by the bootstrap.
+6. Configure a real Turnstile widget for the exact deployed hostname and separately approve controlled AI-binding/browser checks before changing inference. Existing REST agent reports do not establish that the deployed binding works. Keep failed historical measurements unchanged.
 
 ## Manual production deployment review
 
