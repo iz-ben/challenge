@@ -2,15 +2,25 @@
 
 The disabled-inference **CLI bootstrap and protected GitHub release succeeded**. Required-reviewer approval and an explicit main-only environment policy were independently verified, and the approval gate was observed. The user-designated per-Worker Editor credential successfully deployed after a secret correction; its actual scope/expiry was not inspected. The user subsequently confirmed bootstrap revocation/removal from local configuration. The workflow forces inference disabled; genuine widget/model checks and release browser/observability gates remain separate work.
 
-## Real Turnstile configuration (not yet deployed)
+## Real Turnstile configuration release (2026-11-30)
 
 Production `wrangler.jsonc` now sets public sitekey `0x4AAAAAAGZ7n5dRtuaL-dHj` and exact hostname `workers-triage.leobenkim.workers.dev`. These values are public, not credentials. The local environment intentionally retains empty widget configuration and no AI binding. `INFERENCE_ENABLED` remains false in both environments.
 
+| Field | Observed value |
+| --- | --- |
+| Manual workflow | [Deploy production run 46470574311](https://github.com/iz-ben/challenge/actions/runs/46470574311), attempt 1, success |
+| Deployed source commit/version tag | `f39b8963fe9534a56fc1a6b3ff3194cbad663b1a` |
+| Deploy job | `142031483467`: current-main preflight, deploy, and health/receipt steps succeeded |
+| Independent HTTPS health/metadata checked | `2026-11-30T17:18:18.071Z` |
+| Worker version UUID | Not independently retrieved; consult the authenticated deploy job logs, not the source SHA |
+
 The user confirmed the private `TURNSTILE_SECRET_KEY` was stored directly as a Worker secret. Its value was not requested, read, logged, or committed. The Managed widget's dashboard hostname allowlist, key/secret match, and actual Siteverify success have not been independently checked.
 
-Merge the configuration PR, then dispatch/approve the existing production workflow on main. Wrangler preserves the existing secret while deploying public source variables. Do not replace the production token with bootstrap access or add Turnstile-management permissions. The release health check still verifies only exact revision and disabled inference.
+The user merged the configuration and ran the protected main workflow. Public run/job metadata confirmed successful checks, preflight, deployment, and smoke. Independent HTTPS health matched the exact source SHA above with deterministic mode and inference false. Public log download returned HTTP 403, so no new Worker version UUID is claimed.
 
-After deployment, the cookie-owned `/api/session/challenge` should return the configured public sitekey/hostname, action `triage-session`, and a fresh `cData` nonce, not a 503 configuration error. Creating a disposable session, reading that metadata, then deleting the session makes no AI or Siteverify calls. Follow the [manual review](MANUAL_REVIEW.md#real-turnstile-configuration-review).
+A genuine disposable-session check returned 401 without a cookie, created a secure HttpOnly cookie with 201, and received 200 from `/api/session/challenge`. The response matched the configured public sitekey/hostname, action `triage-session`, and a UUID nonce; `verifiedUntil` was null. `/api/chat` still returned 503. The session was reset with a successful DELETE. No cookie/nonce value was logged.
+
+These requests made no AI or Siteverify calls. A 200 challenge proves the configuration/secret-presence guard passed, not that the private secret matches the sitekey or that a user completed verification. Follow the [release review](MANUAL_REVIEW.md#turnstile-metadata-release-review). This documentation-only follow-up is not deployed.
 
 The standard UI intentionally keeps agent mode disabled while inference is false, so this configuration milestone cannot itself prove the real widget/browser flow. Do not enable public inference just to render a widget. Controlled real-widget verification, separately approved deployed-model checks, and browser/observability release gates remain pending.
 

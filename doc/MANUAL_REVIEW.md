@@ -2,9 +2,16 @@
 
 Run commands from the repository root; code and artifact paths below are relative to it. See the [delivery plan](plan.md) for account setup.
 
-The current milestone is **Real Turnstile configuration review** below. Earlier milestone instructions remain for reproducibility.
+The current milestone is **Turnstile metadata release review** below. Earlier milestone instructions remain for reproducibility.
 
 Gemma is selected for a curated synthetic demo, with no customer usage expected. Six known REST agent flows passed. The disabled-inference CLI bootstrap, basic genuine HTTPS/session checks, and first reviewer-approved GitHub release passed; real-widget/deployed-inference checks remain unfinished. Historical research and initial release failures are preserved.
+
+## Turnstile metadata release review
+
+1. Compare `docs/turnstile-config-release` against merged `main`; this follow-up changes documentation only. Inspect [run 46470574311](https://github.com/iz-ben/challenge/actions/runs/46470574311): main SHA `f39b8963fe9534a56fc1a6b3ff3194cbad663b1a`, successful checks, current-main preflight, deploy, and health/receipt steps. Read the [release evidence](DEPLOYMENT.md#real-turnstile-configuration-release-2026-11-30).
+2. Read `/api/health` on the preview origin. Until another release, expect the SHA above, deterministic mode, and inference false. The source SHA/version tag is not the Worker version UUID; obtain that UUID from authenticated deploy logs before using this version as a rollback target. Public log access was unavailable to this verification.
+3. Live HTTP verification used a disposable cookie-owned session: challenge without cookie 401, secure session creation 201, configured challenge 200 with exact public sitekey/hostname/action and a UUID nonce, null verification grant, disabled chat 503, and successful session reset. Cookies/nonces stayed within the disposable check and were not recorded in the receipt. No model or Siteverify call was made. Metadata reproduction steps remain in the configuration review below.
+4. Do not interpret these results as a real widget solve or a key/secret match. No browser/Siteverify/model request was made; agent mode remains disabled. Controlled no-AI widget verification and separately approved deployed-model checks are still needed before public inference. Do not weaken existing guards to make either pass.
 
 ## Real Turnstile configuration review
 
