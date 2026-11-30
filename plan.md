@@ -1,6 +1,6 @@
 # Workers Deployment Troubleshooting Agent: delivery plan
 
-Status: deterministic preview, split-safe embedding tooling, an internal bounded Llama loop, persistent agent memory, and credential-free CI are implemented. Public chat remains disabled. Genuine model runs, embedding-candidate integration, production abuse controls, and live deployment remain pending; no Cloudflare resources or credentials have been created.
+Status: deterministic preview, split-safe embedding tooling, an internal bounded Llama loop, persistent agent memory, and credential-free CI are implemented. Genuine EmbeddingGemma calibration now passes its tuning safety constraint, but held-out evaluation fails the release gate. Public chat stays disabled. Llama validation, embedding-candidate integration, production abuse controls, and live deployment remain pending.
 
 ## 1. Goal and boundaries
 
@@ -95,20 +95,20 @@ Each phase depends on the applicable earlier phases. Owner labels distinguish im
 
 ### Phase C: fixtures, classifier, and deterministic checks
 
-19. [x] **Implementation:** Create a small labeled corpus with several representative examples per supported class, plus unsupported and ambiguous cases: 36 synthetic cases in `src/corpus.ts`.
+19. [x] **Implementation:** Create a labeled corpus with representative supported, unsupported, and ambiguous cases: 54 synthetic cases in `src/corpus.ts`, version 2.
 20. [x] **Implementation:** Give each corpus case sanitized error text, Wrangler configuration, deployment context, expected class/disposition, required evidence, and source references.
-21. [x] **Implementation:** Separate reference examples, threshold-tuning cases, and held-out evaluation cases (12 each). Validate unique scenarios and exact duplicates; human review of semantic near-duplicate leakage remains required in `MANUAL_REVIEW.md`.
+21. [x] **Implementation:** Separate reference examples (21), tuning cases (21, including six negatives), and unchanged held-out cases (12). Reject duplicate rendered evidence; human review of semantic near-duplicate leakage remains required in `MANUAL_REVIEW.md`.
 22. [x] **Implementation:** Parse both TOML and JSON/JSONC safely; reject malformed input with an actionable message.
 23. [x] **Implementation:** Extract relevant fields without executing configuration, resolving arbitrary includes, or accepting user-controlled fetch targets.
 24. [x] **Implementation:** Implement supported Wrangler environment/binding semantics using curated official references. Named-environment bindings/vars do not inherit; static assets configuration does unless overridden.
 25. [x] **Implementation:** Implement read-only tools for configuration validation, effective-environment inspection, binding comparisons, and curated guidance lookup.
-26. [ ] **Implementation:** Generate genuine reference embeddings with the same classification task prefix and dimensions as query embeddings. `npm run embeddings:generate` is implemented; a real Workers AI run remains pending.
+26. [x] **Implementation:** Generate genuine references with the same prefix, parsed-fact renderer, and 768 dimensions as queries. `wrangler-evidence-v2` generation completed; the resulting index is not release-ready.
 27. [x] **Implementation:** Implement artifacts recording model ID, dimensions, prefix, dataset/evidence-format versions, corpus hash, generation time, usage, and policy. Reject incompatible artifacts and rebuild when these change.
 28. [x] **Implementation:** Rank labeled examples with stable cosine similarity; return top matches as candidate evidence, never a final diagnosis.
-29. [ ] **Implementation:** Measure minimum similarity and runner-up margin on genuine tuning embeddings. Safe tuning-only calibration is implemented, but no real thresholds or model-quality results exist yet.
+29. [x] **Implementation:** Measure tuning-only thresholds without weakening safety. Similarity 0.9618591688422997 / margin 0 accepted 6/15 supported cases (2 binding, 1 environment, 3 permission), with zero unsafe tuning acceptances. Exact ties still abstain.
 30. [x] **Implementation:** Implement abstention on weak/conflicting candidates, exact ties, and tuning negatives; mixed deterministic symptoms remain unresolved. Real-model behavior still requires the held-out release evaluation.
 
-**Phase C review:** Follow `MANUAL_REVIEW.md`. No blocking design decision remains for this implementation milestone. Real generation/evaluation requires the user's separate AI credential; synthetic-vector tests are not model-quality evidence. The online Llama loop and live release gates remain later work.
+**Phase C review:** Expansion alone still failed on raw JSON; tuning diagnostics motivated the shared parsed-fact renderer, which passed calibration. Frozen held-out evaluation then failed: 2/9 supported cases accepted correctly and one unsupported acceptance. Results are recorded in `evaluations/embeddinggemma-corpus-v2.json`. Do not lower safety thresholds or tune against this held-out set. **Release blocker:** choose and document a fresh evaluation protocol before further representation/model changes; a comparison with Clef-flash or Llama is an option, not an assumed improvement.
 
 ### Phase D: agent loop and persistent memory
 
@@ -149,7 +149,7 @@ Each phase depends on the applicable earlier phases. Owner labels distinguish im
 57. [x] **Implementation:** Add scripted-provider Workers-runtime tests for the loop, session isolation, persistent/reset/expired memory, provider/tool failures, duplicate work, interrupted receipts, and reset during inference.
 58. [ ] **Implementation:** Test malformed/oversized input, prompt injection in logs, missing evidence, overlapping symptoms, unauthorized session access, and invalid/replayed Turnstile submissions.
 59. [x] **Implementation:** Run deterministic CI using scripted model providers; clearly separate it from genuine model evaluation.
-60. [ ] **Implementation:** Run held-out real-model evaluations through Workers AI; record dataset/model/prompt versions, class and disposition metrics, abstention, unsupported-case handling, latency, and token usage.
+60. [ ] **Implementation:** Genuine EmbeddingGemma held-out classification metrics and usage are recorded, including the failed gate. Disposition, Llama-loop, latency, and final release evaluations remain pending.
 61. [ ] **Implementation:** Establish release gates before tuning: all deterministic checks pass; no critical session/credential isolation failures; at least 90% correct class and disposition on the declared supported held-out set; unsupported fixtures are not presented as confirmed supported diagnoses.
 62. [ ] **Implementation:** Report sample counts and failures alongside aggregate scores. Small fixture results demonstrate this bounded scope, not general troubleshooting reliability.
 63. [ ] **Implementation:** Compare against a deterministic error-pattern baseline. Clef-flash or LLM-only classification is an optional additional experiment, not a release dependency.

@@ -31,7 +31,7 @@ npm run eval
 - Evidence, follow-up questions, recommended steps, and an account-admin escalation summary for reported role limitations.
 - Session-owned cookies, same-origin mutation checks, seven-day expiry, ten-turn limit, request deduplication, and reset.
 - Sanitized structured request/outcome logs with correlation IDs.
-- A versioned 36-case synthetic corpus with separate reference, tuning, and evaluation splits.
+- A versioned 54-case synthetic corpus: 21 references, 21 tuning cases, and 12 unchanged held-out cases.
 - Shared EmbeddingGemma 2 binding/REST providers, validated 768-dimensional vectors, safe input limits, cosine ranking, and tuning-only abstention calibration.
 - Versioned, corpus-hashed local artifacts and frozen-policy held-out evaluation; orchestration tests use synthetic vectors only.
 - Curated read-only guidance, explicitly separate from observed evidence.
@@ -50,9 +50,11 @@ npm run embeddings:generate
 npm run embeddings:evaluate
 ```
 
-These commands make billable Workers AI REST requests using synthetic fixtures only. Generation embeds 12 references and 12 tuning cases; evaluation embeds 12 held-out cases with the saved policy unchanged. Artifacts stay in ignored `artifacts/`; failed generation preserves any previous index. Unsafe calibration fails rather than silently weakening the policy.
+These commands make billable Workers AI REST requests using synthetic fixtures only. Generation embeds 21 references and 21 tuning cases; evaluation embeds 12 held-out cases with the saved policy unchanged. Artifacts stay in ignored `artifacts/`; failed generation preserves any previous index and writes `embedding-calibration-failure.json`. Its misranked cases and dominating unsafe matches explain why thresholds cannot cover all classes. Partial policies in that report are **not deployable**.
 
-The 8,192-byte input bound is conservative, not a tokenizer count. Similarities are not confidence probabilities. Candidate classification is not diagnostic authority; the classification gate does not evaluate disposition, the future agent loop, or production readiness. **No genuine model run or accuracy measurement has been completed.**
+The shared `wrangler-evidence-v2` renderer embeds redacted error/context and parsed configuration facts, not raw configuration text, unrelated values, or corpus labels. The submitted-evidence and rendered-input bounds are conservative 8,192-byte limits, not tokenizer counts. Old-format indexes require regeneration. Similarities are not confidence probabilities; candidate classification is not diagnostic authority.
+
+**Genuine EmbeddingGemma measurements:** tuning accepted 6/15 supported cases across all classes with zero unsafe acceptances. The unchanged held-out set then failed the release gate: 2/9 supported cases correctly accepted, nine total abstentions, and one unsupported acceptance (accepted precision 2/3). The policy was not retuned against those results. See [the measured report](evaluations/embeddinggemma-corpus-v2.json). **Calibration success is not release readiness; public inference stays disabled.**
 
 Follow [MANUAL_REVIEW.md](MANUAL_REVIEW.md) before approving this milestone.
 
@@ -68,7 +70,7 @@ Completed retries reuse saved results; simultaneous identical requests share the
 
 ## Remaining before an AI/live demo
 
-Generate genuine EmbeddingGemma 2 reference embeddings, validate the corpus separation and measured calibration/evaluation results, connect real candidates to the agent, validate the Llama contract, and add Turnstile, exact model-context accounting, and global inference budgets before connecting live chat/UI. Cloudflare-support routing needs explicit platform evidence; it is intentionally not reachable from these basic checks.
+Resolve the failed classification release gate under a fresh evaluation protocol before treating this index as release-ready. Then connect validated candidates to the agent, validate the Llama contract, and add Turnstile, exact model-context accounting, and global inference budgets before connecting live chat/UI. Cloudflare-support routing needs explicit platform evidence; it is intentionally not reachable from these basic checks.
 
 Then configure Cloudflare account resources and scoped credentials, implement the manually triggered production deployment workflow, and complete real-model, observability, and browser release gates in [plan.md](plan.md). Do not present the foundation as the completed assignment.
 

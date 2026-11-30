@@ -87,3 +87,15 @@ next
 ```text
 next
 ```
+
+## 14. Calibration failure after agent-loop merge
+
+```text
+next. No safe calibration policy covers every supported class without incorrect/unsupported acceptance on the tuning split. Expand the corpus; do not silently loosen the safety constraint.
+```
+
+## 15. Refreshing local credentials
+
+```text
+refresh the bash environment on zshrc to receive upated credentials
+```

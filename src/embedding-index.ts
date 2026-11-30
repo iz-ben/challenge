@@ -13,6 +13,7 @@ import {
   type EmbeddingProvider,
   embeddingInput,
   embeddingVectorSchema,
+  evidenceFormatVersion,
   maximumEmbeddingBatchSize,
 } from "./embeddings";
 import { InputError } from "./errors";
@@ -22,7 +23,8 @@ import {
   issueClassSchema,
 } from "./schema";
 
-export const evidenceFormatVersion = "wrangler-evidence-v1";
+export { evidenceFormatVersion } from "./embeddings";
+
 const policySchema = z
   .object({
     minimumSimilarity: z.number().finite().min(-1).max(1),
@@ -83,6 +85,50 @@ export type EmbeddingIndex = z.infer<typeof indexSchema>;
 export interface EmbeddedCase {
   fixture: CorpusCase;
   vector: number[];
+}
+
+interface GenerationMetadata {
+  model: typeof embeddingModel;
+  dimensions: typeof embeddingDimensions;
+  prefix: typeof classificationPrefix;
+  evidenceFormatVersion: string;
+  corpusVersion: string;
+  corpusHash: string;
+  generatedAt: string;
+  generationUsage: { requests: number; promptTokens: number | null };
+}
+
+export interface CalibrationDiagnostics {
+  split: "tuning";
+  samples: number;
+  constraint: { unsafeAcceptances: 0; minimumAcceptedPerClass: 1 };
+  unambiguousCorrectByClass: Record<IssueClass, number>;
+  bestSafePartial: {
+    policy: ClassificationPolicy;
+    acceptedByClass: Record<IssueClass, number>;
+    uncoveredClasses: IssueClass[];
+  } | null;
+  cases: {
+    id: string;
+    expectedClass: CorpusCase["expectedClass"];
+    nearestClass: IssueClass;
+    topSimilarity: number;
+    classMargin: number;
+    matches: ReturnType<typeof classify>["matches"];
+    dominatedByUnsafeCases: string[];
+  }[];
+}
+
+export class CalibrationError extends InputError {
+  constructor(
+    readonly diagnostics: CalibrationDiagnostics,
+    readonly generation?: GenerationMetadata,
+  ) {
+    super(
+      "No safe calibration policy covers every supported class without incorrect/unsupported acceptance on the tuning split. Expand the corpus; do not silently loosen the safety constraint.",
+    );
+    this.name = "CalibrationError";
+  }
 }
 
 export async function corpusHash(cases: CorpusCase[]): Promise<string> {
@@ -154,6 +200,14 @@ export function calibrate(
         counts: Record<IssueClass, number>;
       }
     | undefined;
+  let bestSafePartial:
+    | {
+        policy: ClassificationPolicy;
+        counts: Record<IssueClass, number>;
+        correct: number;
+        coveredClasses: number;
+      }
+    | undefined;
   for (const minimumSimilarity of similarities) {
     for (const minimumMargin of margins) {
       const policy = { minimumSimilarity, minimumMargin };
@@ -177,15 +231,76 @@ export function calibrate(
           counts[result.issueClass]++;
         }
       }
-      if (unsafe || Object.values(counts).some((count) => count === 0))
-        continue;
+      if (unsafe) continue;
+      const coveredClasses = Object.values(counts).filter(
+        (count) => count > 0,
+      ).length;
+      if (
+        !bestSafePartial ||
+        coveredClasses > bestSafePartial.coveredClasses ||
+        (coveredClasses === bestSafePartial.coveredClasses &&
+          correct > bestSafePartial.correct)
+      )
+        bestSafePartial = { policy, counts, correct, coveredClasses };
+      if (coveredClasses !== issueClassSchema.options.length) continue;
       if (!best || correct > best.correct) best = { policy, correct, counts };
     }
   }
-  if (!best)
-    throw new InputError(
-      "No safe calibration policy covers every supported class without incorrect/unsupported acceptance on the tuning split. Expand the corpus; do not silently loosen the safety constraint.",
+  if (!best) {
+    const unambiguousCorrectByClass = emptyCounts();
+    for (const entry of observations)
+      if (
+        entry.ranked.issueClass &&
+        entry.ranked.issueClass === entry.fixture.expectedClass
+      )
+        unambiguousCorrectByClass[entry.ranked.issueClass]++;
+    const unsafe = observations.filter(
+      (entry) =>
+        entry.ranked.issueClass !== null &&
+        entry.ranked.issueClass !== entry.fixture.expectedClass,
     );
+    throw new CalibrationError({
+      split: "tuning",
+      samples: tuning.length,
+      constraint: { unsafeAcceptances: 0, minimumAcceptedPerClass: 1 },
+      unambiguousCorrectByClass,
+      bestSafePartial: bestSafePartial
+        ? {
+            policy: bestSafePartial.policy,
+            acceptedByClass: bestSafePartial.counts,
+            uncoveredClasses: issueClassSchema.options.filter(
+              (issueClass) => bestSafePartial.counts[issueClass] === 0,
+            ),
+          }
+        : null,
+      cases: observations.map((entry) => {
+        const nearest = entry.ranked.matches[0];
+        if (!nearest)
+          throw new InputError(
+            "Calibration ranking omitted its nearest reference.",
+          );
+        return {
+          id: entry.fixture.id,
+          expectedClass: entry.fixture.expectedClass,
+          nearestClass: nearest.issueClass,
+          topSimilarity: entry.ranked.topSimilarity,
+          classMargin: entry.ranked.classMargin,
+          matches: entry.ranked.matches,
+          dominatedByUnsafeCases:
+            entry.ranked.issueClass === entry.fixture.expectedClass
+              ? unsafe
+                  .filter(
+                    (negative) =>
+                      negative.ranked.topSimilarity >=
+                        entry.ranked.topSimilarity &&
+                      negative.ranked.classMargin >= entry.ranked.classMargin,
+                  )
+                  .map((negative) => negative.fixture.id)
+              : [],
+        };
+      }),
+    });
+  }
   return {
     policy: best.policy,
     calibration: {
@@ -262,12 +377,7 @@ export async function buildEmbeddingIndex(
         vector: entry.vector,
       };
     });
-  const calibrated = calibrate(
-    references,
-    embedded.filter((entry) => entry.fixture.split === "tuning"),
-  );
-  return indexSchema.parse({
-    schemaVersion: 1,
+  const generation: GenerationMetadata = {
     model: embeddingModel,
     dimensions: embeddingDimensions,
     prefix: classificationPrefix,
@@ -275,9 +385,24 @@ export async function buildEmbeddingIndex(
     corpusVersion,
     corpusHash: await corpusHash(validated),
     generatedAt: new Date().toISOString(),
+    generationUsage: usage,
+  };
+  let calibrated: ReturnType<typeof calibrate>;
+  try {
+    calibrated = calibrate(
+      references,
+      embedded.filter((entry) => entry.fixture.split === "tuning"),
+    );
+  } catch (error) {
+    if (error instanceof CalibrationError)
+      throw new CalibrationError(error.diagnostics, generation);
+    throw error;
+  }
+  return indexSchema.parse({
+    schemaVersion: 1,
+    ...generation,
     ...calibrated,
     referenceEmbeddings: references,
-    generationUsage: usage,
   });
 }
 
@@ -395,6 +520,9 @@ export async function evaluateEmbeddingIndex(
   return {
     model: embeddingModel,
     corpusVersion,
+    evidenceFormatVersion: index.evidenceFormatVersion,
+    dimensions: index.dimensions,
+    prefix: index.prefix,
     corpusHash: index.corpusHash,
     indexGeneratedAt: index.generatedAt,
     evaluatedAt: new Date().toISOString(),

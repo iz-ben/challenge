@@ -3,6 +3,7 @@ import { embeddingDimensions } from "../src/classifier";
 import { type CorpusCase, corpusCases } from "../src/corpus";
 import {
   buildEmbeddingIndex,
+  CalibrationError,
   calibrate,
   classifyEvidence,
   evaluateEmbeddingIndex,
@@ -49,13 +50,13 @@ describe("index generation, calibration, and held-out contracts", () => {
   it("generates only reference/tuning embeddings and stores a reproducible compatible index", async () => {
     const { provider, seen } = oracleProvider();
     const index = await buildEmbeddingIndex(provider, corpusCases);
-    expect(seen).toHaveLength(24);
+    expect(seen).toHaveLength(42);
     for (const fixture of corpusCases.filter(
       (entry) => entry.split === "evaluation",
     ))
       expect(seen).not.toContain(embeddingInput(fixture.input));
-    expect(index.referenceEmbeddings).toHaveLength(12);
-    expect(index.generationUsage).toEqual({ requests: 2, promptTokens: 2400 });
+    expect(index.referenceEmbeddings).toHaveLength(21);
+    expect(index.generationUsage).toEqual({ requests: 3, promptTokens: 4200 });
     expect(index.calibration.unsafeAcceptances).toBe(0);
     expect(await loadEmbeddingIndex(index, corpusCases)).toEqual(index);
   });
@@ -67,6 +68,7 @@ describe("index generation, calibration, and held-out contracts", () => {
       { model: "wrong-model" },
       { dimensions: 512 },
       { prefix: "wrong-prefix" },
+      { evidenceFormatVersion: "wrangler-evidence-v1" },
     ])
       await expect(
         loadEmbeddingIndex({ ...index, ...change }, corpusCases),
@@ -115,7 +117,7 @@ describe("index generation, calibration, and held-out contracts", () => {
     expect(
       calibrate(index.referenceEmbeddings, nearNegative).calibration
         .acceptedCorrect,
-    ).toBe(9);
+    ).toBe(15);
     const indistinguishable = tuning.map((entry) =>
       entry.fixture.expectedClass === "unsupported"
         ? { ...entry, vector: vector("missing_binding") }
@@ -124,6 +126,27 @@ describe("index generation, calibration, and held-out contracts", () => {
     expect(() =>
       calibrate(index.referenceEmbeddings, indistinguishable),
     ).toThrow("No safe calibration policy");
+    try {
+      calibrate(index.referenceEmbeddings, indistinguishable);
+      throw new Error("Expected calibration failure.");
+    } catch (error) {
+      if (!(error instanceof CalibrationError)) throw error;
+      expect(error.diagnostics.constraint.unsafeAcceptances).toBe(0);
+      expect(error.diagnostics.bestSafePartial?.uncoveredClasses).toContain(
+        "missing_binding",
+      );
+      const blocked = error.diagnostics.cases.find(
+        (entry) => entry.expectedClass === "missing_binding",
+      );
+      expect(blocked?.dominatedByUnsafeCases).toHaveLength(6);
+      expect(
+        error.diagnostics.cases.some(
+          (entry) =>
+            corpusCases.find((fixture) => fixture.id === entry.id)?.split ===
+            "evaluation",
+        ),
+      ).toBe(false);
+    }
     const heldOut = corpusCases.find((entry) => entry.split === "evaluation");
     if (!heldOut) throw new Error("Missing evaluation fixture.");
     expect(() =>
@@ -131,6 +154,37 @@ describe("index generation, calibration, and held-out contracts", () => {
         { fixture: heldOut, vector: vector(heldOut.expectedClass) },
       ]),
     ).toThrow("only the declared tuning split");
+  });
+
+  it("attaches generation metadata to unsafe calibration without producing a successful index", async () => {
+    const provider: EmbeddingProvider = {
+      async embed(inputs) {
+        return {
+          vectors: inputs.map(() => vector("missing_binding")),
+          promptTokens: null,
+        };
+      },
+    };
+    try {
+      await buildEmbeddingIndex(provider, corpusCases);
+      throw new Error("Expected calibration failure.");
+    } catch (error) {
+      if (!(error instanceof CalibrationError)) throw error;
+      expect(error.generation?.generationUsage).toEqual({
+        requests: 3,
+        promptTokens: null,
+      });
+      expect(error.generation?.corpusHash).toMatch(/^[a-f0-9]{64}$/);
+      expect(error.diagnostics.samples).toBe(21);
+      expect(error.diagnostics.unambiguousCorrectByClass).toEqual({
+        missing_binding: 0,
+        environment_config_mismatch: 0,
+        deployment_permission_error: 0,
+      });
+      expect(error.diagnostics.bestSafePartial?.uncoveredClasses).toHaveLength(
+        3,
+      );
+    }
   });
 
   it("evaluates the frozen policy only on held-out cases and labels predictions as candidates", async () => {

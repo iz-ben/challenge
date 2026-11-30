@@ -33,9 +33,9 @@ describe("corpus and embedding input contract", () => {
   it("keeps all classes and negatives in distinct, validated splits", () => {
     const cases = validateCorpus(corpusCases);
     expect(cases.filter((entry) => entry.split === "reference")).toHaveLength(
-      12,
+      21,
     );
-    expect(cases.filter((entry) => entry.split === "tuning")).toHaveLength(12);
+    expect(cases.filter((entry) => entry.split === "tuning")).toHaveLength(21);
     expect(cases.filter((entry) => entry.split === "evaluation")).toHaveLength(
       12,
     );
@@ -45,7 +45,7 @@ describe("corpus and embedding input contract", () => {
           (entry) =>
             entry.split === split && entry.expectedClass === "unsupported",
         ),
-      ).toHaveLength(3);
+      ).toHaveLength(split === "tuning" ? 6 : 3);
     }
   });
 
@@ -92,6 +92,43 @@ describe("corpus and embedding input contract", () => {
     expect(() =>
       embeddingInput({ ...first.input, configuration: "x".repeat(8193) }),
     ).toThrow("nothing is silently truncated");
+  });
+
+  it("emphasizes parsed binding/environment facts without embedding irrelevant configuration values", () => {
+    const first = corpusCases[0];
+    if (!first) throw new Error("Missing fixture.");
+    const top = embeddingInput({
+      ...first.input,
+      configuration:
+        '{"name":"ignored-worker-name","vars":{"CACHE":"irrelevant-setting-value"}}',
+    });
+    const selected = embeddingInput({
+      ...first.input,
+      command: "wrangler deploy -e preview",
+      configuration:
+        '{"vars":{"CACHE":"irrelevant-setting-value"},"env":{"preview":{}}}',
+    });
+    expect(top).toContain("Expected alias in selected configuration: present");
+    expect(selected).toContain(
+      "Expected alias in selected configuration: absent",
+    );
+    expect(selected).toContain("Expected alias at top level: present");
+    expect(top).not.toContain("ignored-worker-name");
+    expect(top).not.toContain("irrelevant-setting-value");
+    expect(() =>
+      validateCorpus([
+        ...corpusCases,
+        {
+          ...first,
+          id: "equivalent-rendering",
+          scenario: "equivalent-rendering",
+          input: {
+            ...first.input,
+            configuration: '{"name":"different-name","kv_namespaces":[]}',
+          },
+        },
+      ]),
+    ).toThrow("Duplicate evidence after classification rendering");
   });
 });
 

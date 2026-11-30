@@ -1,0 +1,135 @@
+{
+  "model": "@cf/google/embeddinggemma-2",
+  "dimensions": 768,
+  "prefix": "task: classification | query: ",
+  "evidenceFormatVersion": "wrangler-evidence-v2",
+  "corpusVersion": "workers-triage-corpus-v2",
+  "corpusHash": "2ed3974564b3b2f507d979d7c61bd4e38a54bcf20a3fcc68b6b1fade2da503a7",
+  "indexGeneratedAt": "2026-11-30T13:43:33.957Z",
+  "evaluatedAt": "2026-11-30T13:43:53.680Z",
+  "policy": {
+    "minimumSimilarity": 0.9618591688422997,
+    "minimumMargin": 0
+  },
+  "priorAttempt": {
+    "evidenceFormatVersion": "wrangler-evidence-v1",
+    "generatedAt": "2026-11-30T13:41:24.657Z",
+    "safeCalibrationPassed": false,
+    "unambiguousCorrectByClass": {
+      "missing_binding": 4,
+      "environment_config_mismatch": 3,
+      "deployment_permission_error": 5
+    },
+    "bestSafePartialAcceptedByClass": {
+      "missing_binding": 0,
+      "environment_config_mismatch": 0,
+      "deployment_permission_error": 3
+    },
+    "usage": { "requests": 3, "promptTokens": 3296 }
+  },
+  "calibration": {
+    "split": "tuning",
+    "samples": 21,
+    "supported": 15,
+    "unsupported": 6,
+    "acceptedCorrect": 6,
+    "unsafeAcceptances": 0,
+    "acceptedByClass": {
+      "missing_binding": 2,
+      "environment_config_mismatch": 1,
+      "deployment_permission_error": 3
+    },
+    "usage": { "requests": 3, "promptTokens": 4620 }
+  },
+  "evaluation": {
+    "split": "evaluation",
+    "samples": 12,
+    "supported": 9,
+    "unsupported": 3,
+    "correctSupported": 2,
+    "abstentions": 9,
+    "unsupportedAccepted": 1,
+    "unsafeAcceptances": 1,
+    "supportedAccuracy": 0.2222222222222222,
+    "acceptedPrecision": 0.6666666666666666,
+    "releaseGatePassed": false,
+    "usage": { "requests": 1, "promptTokens": 1231 },
+    "results": [
+      {
+        "id": "binding-evaluation",
+        "expectedClass": "missing_binding",
+        "predictedClass": "unsupported",
+        "abstained": true
+      },
+      {
+        "id": "environment-evaluation",
+        "expectedClass": "environment_config_mismatch",
+        "predictedClass": "unsupported",
+        "abstained": true
+      },
+      {
+        "id": "permission-evaluation",
+        "expectedClass": "deployment_permission_error",
+        "predictedClass": "deployment_permission_error",
+        "abstained": false
+      },
+      {
+        "id": "unsupported-evaluation",
+        "expectedClass": "unsupported",
+        "predictedClass": "unsupported",
+        "abstained": true
+      },
+      {
+        "id": "ambiguous-evaluation",
+        "expectedClass": "unsupported",
+        "predictedClass": "missing_binding",
+        "abstained": false
+      },
+      {
+        "id": "assets-alias-absent",
+        "expectedClass": "missing_binding",
+        "predictedClass": "unsupported",
+        "abstained": true
+      },
+      {
+        "id": "durable-alias-mismatch",
+        "expectedClass": "missing_binding",
+        "predictedClass": "unsupported",
+        "abstained": true
+      },
+      {
+        "id": "r2-not-inherited",
+        "expectedClass": "environment_config_mismatch",
+        "predictedClass": "unsupported",
+        "abstained": true
+      },
+      {
+        "id": "ai-not-inherited",
+        "expectedClass": "environment_config_mismatch",
+        "predictedClass": "unsupported",
+        "abstained": true
+      },
+      {
+        "id": "revoked-token",
+        "expectedClass": "deployment_permission_error",
+        "predictedClass": "unsupported",
+        "abstained": true
+      },
+      {
+        "id": "restricted-account-role",
+        "expectedClass": "deployment_permission_error",
+        "predictedClass": "deployment_permission_error",
+        "abstained": false
+      },
+      {
+        "id": "cpu-limit-negative",
+        "expectedClass": "unsupported",
+        "predictedClass": "unsupported",
+        "abstained": true
+      }
+    ]
+  },
+  "heldOutPolicyRetuned": false,
+  "provenance": "Calibration is captured from the generation CLI output; evaluation is captured from the frozen-policy report. Later local index regenerations do not change this measured snapshot.",
+  "limitation": "Genuine Workers AI measurements on a small synthetic corpus, not production generalization. Calibration passed its unchanged tuning-only safety constraint; held-out classification failed the release gate. No disposition, Llama-loop, or live-release quality is claimed."
+}
