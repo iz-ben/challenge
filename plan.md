@@ -157,7 +157,7 @@ Each phase depends on the applicable earlier phases. Owner labels distinguish im
 66. [ ] **User:** Configure a protected GitHub `production` environment with the account ID and deployment-token secrets. Restrict production deployment to approved main-branch runs.
 67. [ ] **Implementation:** Do not expose deployment credentials to pull-request jobs or use privileged workflows on untrusted contributions. Keep paid real-model evaluation separately approved.
 68. [ ] **Implementation:** Run a local build and Wrangler deployment dry run. A dry run checks packaging, not live permissions or model access.
-69. [ ] **Implementation/User:** First deploy with inference disabled. This creates the Worker, its bindings, and SQLite Durable Object namespace; no separate manual namespace creation is normally needed.
+69. [ ] **Implementation/User:** First deploy with inference disabled using temporary Workers product-level Admin access. This creates the Worker, its bindings, and SQLite Durable Object namespace. Then create the per-Worker Editor deployment token, replace the CI credential, and revoke the bootstrap token.
 70. [ ] **User:** In the Worker's **Settings**, confirm `workers.dev`, the AI binding, Durable Object binding, expected public variables, and the Turnstile secret. Keep Wrangler as the source of truth for non-secret settings.
 71. [ ] **Implementation/User:** Run an approved, sanitized inference smoke check for both selected models through the deployed AI binding. Verify embedding shape/dimensions and LLM/tool-call handling.
 72. [ ] **Implementation:** Generate and commit the finalized reference-embedding dataset if not already generated; deploy it with the application.
@@ -189,14 +189,14 @@ Live status means the application is deployed and reachable, real model calls wo
 
 ### Deployment token
 
-Create a custom token in the selected account's **Account API tokens** page. Do not retain the broad default Workers template unchanged.
+Create a custom account-owned token in the selected account's **Account API tokens** page. Use the current Workers roles, not legacy Workers Scripts permissions. The production token below applies after the Worker exists; first creation requires the separate bootstrap access described below.
 
 | Setting | Required MVP setting |
 | --- | --- |
 | Name | `workers-triage-production-deploy` |
-| Resource scope | Include only the selected Cloudflare account |
-| Account permission | **Workers Scripts: Edit** (permission-groups API may call this **Workers Scripts Write**) |
-| Account discovery permission | **Account Settings: Read**, for Wrangler account/subdomain discovery; remove if the pinned, explicitly configured deployment works without it |
+| Resource scope | Only the `workers-triage` Worker in the selected Cloudflare account |
+| Workers role | **Editor**, scoped to that individual Worker |
+| Account discovery permission | None by default; set the account ID explicitly. Add **Account Settings: Read** only if a documented ancillary operation of the pinned Wrangler version requires it |
 | Zone permissions | None: the MVP uses `workers.dev`, not a customer zone |
 | User permissions | None: no membership editing, token administration, or user-detail access |
 | Expiration | Set a short review-period expiry, initially 30 days; renew intentionally |
@@ -205,9 +205,11 @@ Create a custom token in the selected account's **Account API tokens** page. Do 
 
 Set `CLOUDFLARE_ACCOUNT_ID` separately in the protected environment. It is an identifier, not a credential.
 
-The documented script upload permission is the baseline for deploying the Worker and its declared resources. Exact ancillary Wrangler calls can vary by pinned version. Validate the first real deployment with this restricted token; if it fails, identify the denied API operation and add only its documented permission. Do not claim a universal minimum without observing the deployment.
+For first creation, use a separate short-lived account-owned token with **Admin at the Workers product scope**, restricted to the selected account, or have the account owner create the Worker in the dashboard. Per-Worker permissions cannot target a Worker that does not yet exist. Revoke bootstrap credentials after validating deployment with the per-Worker Editor token.
 
-Important residual risk: these account-level permissions are not restricted to this application's Worker. A dedicated demo account, short expiry, protected CI, and no unnecessary permissions limit the blast radius.
+Workers Editor permits existing-Worker deployment, version upload, rollback, secret management, and observability configuration. Durable Objects inherit permissions from their implementing Worker; they require no separate role. Deploying bindings does not require direct permissions on bound products. Validate the pinned Wrangler deployment with this restricted token and investigate any denied ancillary operation instead of restoring broad legacy access.
+
+Important residual risk: bootstrap Admin can create/delete Workers across the selected account. Ongoing Editor is restricted to this Worker but can change code, secrets, and its Durable Object data. Use short expiry, protected CI, and preferably a dedicated demo account. Wrangler OAuth login does not currently support granular authorization; use an account-owned API token for scoped automation.
 
 ### Runtime credentials
 
@@ -226,7 +228,7 @@ Do not add Workers AI permissions to the deployment token merely because the app
 | Use | Permissions and scope | Lifecycle |
 | --- | --- | --- |
 | Offline REST embedding generation or model evaluation | **Workers AI: Read** and **Workers AI: Edit**, scoped to the demo account, as required by Cloudflare's REST quick start | Create only if using REST rather than the deployed binding; keep out of app/normal CI; revoke after use |
-| CLI live-log inspection | **Workers Tail: Read**, plus only any documented script-read requirement of the chosen command | Prefer dashboard inspection; do not add to normal deployment credentials without need |
+| CLI live-log inspection | **Workers Metadata Read-Only**, scoped to this Worker; includes Durable Object observability | Use a separate token for observation-only access; the deployment Editor role already includes this access |
 | Automated Turnstile management | Turnstile edit permission | Not needed when the user creates the widget in the dashboard |
 | Automated Access setup | Relevant Access application/policy edit permissions | Not needed for the public Turnstile-protected MVP |
 
@@ -265,3 +267,6 @@ Revalidate dashboard labels and API behavior when implementing; these references
 15. [Turnstile setup](https://developers.cloudflare.com/turnstile/get-started/)
 16. [Turnstile server-side validation](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/)
 17. [Workers Logs configuration, Issues, and Monitors](https://developers.cloudflare.com/workers/observability/logs/workers-logs/)
+18. [Current Workers roles, granular scopes, and legacy replacements](https://developers.cloudflare.com/workers/authorization/workers/)
+19. [Granular Wrangler authentication](https://developers.cloudflare.com/workers/authorization/)
+20. [Durable Objects roles and permissions](https://developers.cloudflare.com/workers/authorization/durable-objects/)
