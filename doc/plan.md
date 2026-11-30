@@ -2,7 +2,7 @@
 
 Repository overview: [README](../README.md). Detailed checks: [manual review](MANUAL_REVIEW.md).
 
-Status: Gemma is selected for a curated synthetic demo; no customer usage is expected. Candidate integration, bounded Llama execution with per-step schemas, six known real REST walkthroughs, persistent memory, CI, and genuine comparisons are implemented. Broad research gates remain unmet. Hosted access/cost controls, chat UI, deployed-binding/browser verification, and live deployment remain pending.
+Status: Gemma is selected for a curated synthetic demo; no customer usage is expected. Candidate integration, bounded Llama execution, six known real REST walkthroughs, memory, CI, comparisons, public Turnstile verification, and global inference reservations are implemented. Broad research gates remain unmet. Widget/chat UI, real-widget/deployed-binding/browser verification, and deployment remain pending.
 
 Demo acceptance is based on the [working scenarios](DEMO_SCENARIOS.md), honest abstention, read-only evidence/routing, memory, and bounded cost. This is not a production customer-support release. Recorded benchmark failures and calibration constraints remain unchanged.
 
@@ -118,7 +118,9 @@ Each phase depends on the applicable earlier phases. Owner labels distinguish im
 
 **Integration completed:** one bounded Gemma query precedes the evidence-gated Llama loop; candidate provenance persists with the turn. Six known REST walkthroughs passed, including developer action, account-admin escalation, missing evidence, and unsupported abstention. No classifier thresholds were changed. Initial prompt-only tool-ordering failures remain recorded; version 3 constrains decisions to current legal actions and preserves server guards.
 
-**Next demo work:** settle hosted access mode (reviewer-restricted or anonymous with Turnstile), enforce inference budgets, then connect chat UI and deployed/browser flows. No additional model-selection decision or broad corpus expansion blocks this curated demo.
+**Access decision settled:** anonymous public demo with Turnstile, not a reviewer allowlist. Cookie-bound nonce/hostname/action/freshness checks and a global token-hash claim precede authorization. Server-side controls are implemented; real-widget validation is still pending.
+
+**Next demo work:** connect the Turnstile widget and live chat UI, then verify deployed/browser flows. No additional model-selection decision or broad corpus expansion blocks this curated demo.
 
 ### Phase D: agent loop and persistent memory
 
@@ -135,11 +137,11 @@ Each phase depends on the applicable earlier phases. Owner labels distinguish im
 41. [x] **Implementation:** Generate account-admin summaries with symptoms, sanitized evidence, checks, unverified attempted-fix context, unresolved questions, recipient, and routing justification.
 42. [ ] **Implementation:** Account-admin routing is implemented. Possible Cloudflare-support routing remains intentionally unreachable until explicit platform evidence and entitlement guidance are defined and evaluated.
 
-**Phase D review:** Six known real Gemma/Llama REST walkthroughs now validate internal tool selection and conservative dispositions. Scripted Workers-runtime tests cover candidate persistence, deduplication, and reset while Gemma is pending. Context is checked before query spend, including reserved candidate/policy headroom; each query/decision is capped at 15 seconds. Public chat stays disabled; hosted budgets/access and deployed/browser verification remain prerequisites.
+**Phase D review:** Six known real Gemma/Llama REST walkthroughs validate internal tool selection and conservative dispositions. Scripted Workers-runtime tests cover candidate persistence, deduplication, and reset while Gemma is pending. Context is checked before query spend, including reserved candidate/policy headroom; each query/decision is capped at 15 seconds. Hosted turns now also require current Turnstile authorization and reserve global budget before each model call. Public chat stays disabled pending widget/UI and deployed/browser verification.
 
 ### Phase E: UI, privacy, and public-demo controls
 
-Keep the demo fixture-focused, with no customer-data or production-support promise. Session ownership, redaction, read-only execution, inference limits, and the kill switch still matter. Turnstile steps apply to anonymous public inference; a reviewer-only deployment can instead use restricted access as described in section 5.
+Keep the demo fixture-focused, with no customer-data or production-support promise. Session ownership, redaction, read-only execution, inference limits, and the kill switch still matter. Turnstile is the selected public access control. A reviewer-only Access deployment is not the chosen path.
 
 43. [ ] **Implementation:** Build a small accessible chat UI with fixture buttons, pasted configuration/error fields, follow-up responses, and visible diagnostic progress.
 44. [ ] **Implementation:** Show evidence-backed results, uncertainty, developer steps, and a copy/download escalation summary.
@@ -149,9 +151,9 @@ Keep the demo fixture-focused, with no customer-data or production-support promi
 48. [ ] **Implementation:** Support session reset/deletion and automatic expiry after seven days of inactivity; document what is stored and for how long.
 49. [ ] **User:** In **Turnstile**, create a Managed widget restricted to the exact demo hostname. Copy its public sitekey and private secret separately.
 50. [ ] **Implementation:** Use Turnstile test keys only locally. Set the real sitekey as public configuration and the real secret as `TURNSTILE_SECRET_KEY` through Wrangler secrets or the dashboard.
-51. [ ] **Implementation:** Validate Turnstile server-side before issuing an inference-enabled session; check expected hostname/action and fail closed on validation errors.
+51. [x] **Implementation:** Validate Turnstile server-side before authorizing the cookie-owned session; check hostname/action/nonce/freshness and fail closed. Atomically claim token hashes globally before validation to close the provider's eventual-consistency replay window. Authorization expires after one hour; reset/expiry revokes it. Real-widget checks remain pending.
 52. [ ] **Implementation:** Start with explicit adjustable limits: 32 KiB total submitted text per turn, five tool steps per turn, ten turns per session, and bounded LLM output. Enforce model token limits before sending requests.
-53. [ ] **Implementation:** Add per-session throttling and a global, atomic daily inference-token/request budget before public access. Reserve budget before calls, include embedding calls, and report limit exhaustion explicitly.
+53. [x] **Implementation:** Add ten-second per-session throttling and global atomic daily reservations: 100 model requests, 250,000 conservative input credits, 20,000 reserved output tokens, and 200 verification attempts. Reserve before every hosted Gemma/Llama call, retain failed/cancelled reservations, and return explicit limits/retry information. Input credits are UTF-8 request bytes plus 1,024 headroom, not exact tokenizer accounting; exact input-token accounting remains separate.
 54. [ ] **Implementation:** Keep prompts, configurations, tokens, and conversation bodies out of operational logs. Log only sanitized metadata, errors, timings, and usage.
 55. [ ] **Implementation:** Render generated output safely; do not insert untrusted HTML. Add appropriate security headers and a content-security policy permitting required Turnstile resources.
 
@@ -159,7 +161,7 @@ Keep the demo fixture-focused, with no customer-data or production-support promi
 
 56. [x] **Implementation:** Add unit tests for parsing, environment selection, bindings, similarity abstention, and routing boundaries.
 57. [x] **Implementation:** Add scripted-provider Workers-runtime tests for the loop, session isolation, persistent/reset/expired memory, provider/tool failures, duplicate work, interrupted receipts, and reset during inference.
-58. [ ] **Implementation:** Test malformed/oversized input, prompt injection in logs, missing evidence, overlapping symptoms, unauthorized session access, and invalid/replayed Turnstile submissions.
+58. [x] **Implementation:** Test malformed/oversized input, prompt injection, missing evidence, overlapping symptoms, and session isolation. Scripted Turnstile tests cover invalid metadata, replay across sessions, verification failure caps, expiry/reset races, and UTC rollover. Real-widget/browser checks remain pending.
 59. [x] **Implementation:** Run deterministic CI using scripted model providers; clearly separate it from genuine model evaluation.
 60. [ ] **Implementation:** Genuine three-model classification and six known agent/tool/disposition REST flows are recorded with usage and failures. Deployed-binding checks, production latency, and browser release evaluation remain pending.
 61. [ ] **Implementation:** Demo acceptance: all deterministic checks pass; session/credential isolation holds; the documented named scenarios work end to end with correct evidence/routing and unsupported inputs are not forced into a diagnosis. Keep the original 90% broad research gate in the benchmark; do not relabel its failures as passes.
@@ -263,11 +265,11 @@ Prefer setting the Turnstile secret directly in the dashboard or via Wrangler's 
 ## 5. Costs, operational limits, and optional enhancements
 
 1. Start with Free-tier quotas where sufficient. Free quota exhaustion causes errors; it is not unlimited capacity.
-2. Count both embeddings and LLM turns in the application budget. Persist budget accounting atomically across sessions; browser counters do not enforce a global cap.
+2. Hosted embedding and LLM calls use one fixed `DemoControls` actor. Atomic reservations persist across session reset/deployments and roll at 00:00 UTC. See the [implemented guards](../README.md#public-demo-controls) for defaults and accounting limitations. The separately approved REST evaluation CLI is outside this hosted budget.
 3. Treat model-token budget accounting as an application guardrail, not a guarantee against all platform charges. Monitor Workers and Durable Objects usage separately.
 4. Keep model availability/authentication failures explicit. Do not silently switch models, enable paid plans, or return mock answers as live inference.
 5. Optional AI Gateway integration can add routed-request rate/spend limits and observability. It is not needed to launch; if adopted, configure payload logging deliberately and ensure every inference call uses the gateway.
-6. Optional reviewer-only Cloudflare Access protection can replace public access. Configure it in the dashboard, verify all agent endpoints are protected, and supply reviewers a usable access path.
+6. The user selected anonymous Turnstile-protected access. Reviewer-only Cloudflare Access is not required for this demo.
 7. Optional custom domain, MCP interface, and larger retrieval corpus remain post-MVP work. The user-approved Clef/Llama comparison has been measured without enabling public inference.
 
 ## 6. Official references
@@ -294,3 +296,5 @@ Revalidate dashboard labels and API behavior when implementing; these references
 18. [Current Workers roles, granular scopes, and legacy replacements](https://developers.cloudflare.com/workers/authorization/workers/)
 19. [Granular Wrangler authentication](https://developers.cloudflare.com/workers/authorization/)
 20. [Durable Objects roles and permissions](https://developers.cloudflare.com/workers/authorization/durable-objects/)
+21. [Turnstile server validation and eventual-consistency replay behavior](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/)
+22. [Turnstile test keys and their metadata limitations](https://developers.cloudflare.com/turnstile/troubleshooting/testing/)

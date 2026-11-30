@@ -58,7 +58,7 @@ export function bindingConversationProvider(
   };
 }
 
-function conversationRequest(
+export function conversationRequest(
   messages: ConversationMessage[],
   decisionSchema?: z.core.JSONSchema.JSONSchema,
 ) {

@@ -4,6 +4,7 @@ import { fixtures } from "./fixtures";
 import { sanitizeDiagnosticInput } from "./privacy";
 import { inputSchema } from "./schema";
 
+export { DemoControls } from "./demo-controls";
 export { TriageSession } from "./session";
 
 const cookieName = "__Host-triage";
@@ -14,6 +15,9 @@ const submissionSchema = z
     id: z.uuid(),
     input: inputSchema,
   })
+  .strict();
+const verificationSubmissionSchema = z
+  .object({ token: z.string().min(1).max(2048) })
   .strict();
 
 function sessionId(request: Request): string | undefined {
@@ -111,6 +115,50 @@ async function route(
   const id = sessionId(request);
   if (!id) return json({ error: "Create a session first." }, 401);
   const session = env.TRIAGE.getByName(`session:${id}`);
+  if (url.pathname === "/api/session/challenge" && request.method === "GET") {
+    const configuration = await env.DEMO_CONTROLS.getByName(
+      "global-demo-controls",
+    ).publicConfiguration();
+    if ("error" in configuration)
+      return json({ error: configuration.error }, configuration.status);
+    if (configuration.value.hostname !== url.hostname)
+      return json({ error: "Use the configured demo hostname." }, 403);
+    return json({
+      ...configuration.value,
+      ...(await session.challenge()),
+    });
+  }
+  if (url.pathname === "/api/session/verify" && request.method === "POST") {
+    const body = verificationSubmissionSchema.safeParse(
+      await readBody(request),
+    );
+    if (!body.success)
+      throw new InputError(
+        "Supply only a Turnstile token of at most 2,048 characters.",
+      );
+    const result = await session.verifyInference(body.data.token, url.hostname);
+    if ("error" in result) {
+      console.warn({
+        event: "session_verification_rejected",
+        requestId,
+        revision: env.REVISION,
+        status: result.status,
+      });
+      return json(
+        { error: result.error },
+        result.status,
+        result.retryAfterSeconds
+          ? { "retry-after": String(result.retryAfterSeconds) }
+          : {},
+      );
+    }
+    console.log({
+      event: "session_verification_completed",
+      requestId,
+      revision: env.REVISION,
+    });
+    return json(result.value);
+  }
   if (url.pathname === "/api/session" && request.method === "GET")
     return json(await session.snapshot());
   if (url.pathname === "/api/session" && request.method === "DELETE") {
@@ -123,7 +171,7 @@ async function route(
     return json(
       {
         error:
-          "Live chat is disabled until production controls and real-model release gates are complete. Use the explicitly labeled deterministic diagnostic preview.",
+          "Live chat is disabled until the hosted demo controls, chat UI, and deployed walkthroughs are ready. Use the explicitly labeled deterministic diagnostic preview.",
       },
       503,
     );
@@ -196,7 +244,7 @@ export default {
     result.headers.set("referrer-policy", "no-referrer");
     result.headers.set(
       "content-security-policy",
-      "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+      "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; style-src 'self'; connect-src 'self' https://challenges.cloudflare.com; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
     );
     console.log({
       event: "request_completed",
