@@ -2,7 +2,7 @@
 
 A read-only Workers deployment troubleshooting project built on Cloudflare Workers and a SQLite-backed Durable Object with the Agents SDK Lifecycle.
 
-**Demo project: EmbeddingGemma 2 is the selected classifier for curated synthetic scenarios; no customer usage is expected.** The current UI remains deterministic, with an internal bounded agent loop and recorded model comparisons. Live AI integration is not finished.
+**Demo project: Gemma classification is integrated with the bounded Llama agent and six known walkthroughs passed real REST inference. No customer usage is expected.** The browser UI remains deterministic; public chat, hosted access/cost controls, and deployment are unfinished.
 
 Documentation: [delivery plan](doc/plan.md), [manual review](doc/MANUAL_REVIEW.md), and [prompt history](doc/PROMPT_HISTORY.md).
 
@@ -41,6 +41,7 @@ npm run eval
 - Curated read-only guidance, explicitly separate from observed evidence.
 - A schema-constrained Llama decision loop with an allowlisted read-only tool executor and server-enforced evidence/routing rules.
 - Persistent agent follow-ups, tool provenance, usage, request deduplication, attempt limits, cancellation, and reset/expiry handling.
+- A bundled genuine reference index, bounded Gemma candidates, per-step Llama decision schemas, and preserved real-agent walkthrough results.
 - Credential-free GitHub Actions CI; commits do not deploy.
 
 Supported configuration inspection: KV, R2, D1, service bindings, Durable Objects, queue producers, AI, static assets, and vars. It does not verify resource existence or runtime secrets.
@@ -84,15 +85,27 @@ Reviewed snapshots: [initial comparison](evaluations/classifier-comparison-v1.js
 
 `src/agent.ts` implements up to five unique tool steps and one final decision, using `@cf/meta/llama-3.3-70b-instruct-fp8-fast`. The model selects validated JSON actions; it cannot supply arbitrary tool arguments, credentials, URLs, fixes, or escalation recipients. Questions and recommendations come from server-side evidence rules. A revised structured input can change the diagnosis; follow-up messages remain user-reported context, not verified fixes.
 
+Each integrated turn first obtains one Gemma candidate from `src/data/demo-embedding-index.json`. Its schema, corpus hash, reference identities, and calibration metadata are validated; scores, matches, usage, and index provenance persist with the turn, not vectors. Accepted candidates help recognize the documented alias/permission wording, but parsed facts and reported access context still control routing. Abstention or disagreement prevents a previously actionable report from finishing.
+
+The first real agent attempt ignored prompt-only tool ordering and failed safely. Version 3 constrains each response schema to legal actions: configuration inspection first, no repeated/inapplicable tools, and no finish before required evidence/guidance checks. Server validation remains in place. Both Gemma and Llama calls are abortable and bounded at 15 seconds; failed attempts are not automatically retried.
+
 Agent turns are stored separately from existing deterministic turns in the same session Durable Object. All prior evidence and reports are included chronologically; oversized context fails rather than silently dropping history. The 12,000-byte context cap is conservative, **not an exact tokenizer limit**. Model output is capped at 512 tokens, each call times out after 15 seconds, and missing token usage remains unknown.
 
 Completed retries reuse saved results; simultaneous identical requests share the active attempt. Failed attempts are not automatically replayed and count toward the ten-attempt session limit. A persisted interrupted attempt requires reset, preventing blind replay after restart. Reset/expiry cancels active work and prevents late results from restoring deleted evidence; cancellation cannot guarantee that a provider stops billing.
 
-**`/api/chat` is still disabled.** The internal binding provider also refuses inference while `INFERENCE_ENABLED` is false. Tests inject scripted providers without Cloudflare credentials. Genuine Llama classification does not validate its end-to-end agent loop, which remains unmeasured. Embedding candidates are explicitly unavailable until a validated real index is configured; the loop currently uses deterministic evidence rules, not fabricated embedding scores.
+**`/api/chat` is still disabled.** Binding-based inference also refuses calls while `INFERENCE_ENABLED` is false. Credential-free tests inject scripted providers; the separately approved CLI uses a private REST token, not a public endpoint.
+
+```sh
+npm run demo:evaluate
+# One registered scenario, with a separate output file:
+npm run demo:evaluate -- --scenario=environment-reference
+```
+
+These commands are billable. The default checks the four accepted comparison scenarios, unsupported `cmp-23`, and the staging-binding reference walkthrough. Reviewed real results: [five scenarios](evaluations/gemma-agent-demo-v3.json), [developer action](evaluations/gemma-agent-demo-developer-action-v3.json), and [the initial failure](evaluations/gemma-agent-demo-v2-failure.json). These are known examples, not fresh held-out accuracy, deployed-binding checks, or browser/persistence evidence. Durable Object persistence, deduplication, and reset during Gemma inference are separately tested in the Workers runtime.
 
 ## Remaining before an AI/live demo
 
-The model decision is settled: use Gemma's conservative classifier for the [documented demo scenarios](doc/DEMO_SCENARIOS.md), preserving abstention and existing thresholds. Connect its candidates to the bounded agent and verify those named flows end to end. A new broad classifier study is not required for this demo; any future generalization claim needs fresh evaluation.
+Gemma candidate integration and named REST agent flows are complete. Next connect the live chat UI only after hosted access and inference-cost controls are ready, then verify the deployed binding and browser flows. A new broad classifier study is not required for this demo; any future generalization claim needs fresh evaluation.
 
 Keep session isolation, read-only tools, secret redaction, bounded inference cost, and a kill switch. Hosted access controls should match the demo audience; no customer rollout is planned. Cloudflare-support routing remains unavailable without explicit platform evidence.
 

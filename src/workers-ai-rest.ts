@@ -8,7 +8,7 @@ const allowedModels = [
 ] as const;
 export type RestModel = (typeof allowedModels)[number];
 export interface WorkersAiRestClient {
-  run(model: RestModel, input: unknown): Promise<unknown>;
+  run(model: RestModel, input: unknown, signal?: AbortSignal): Promise<unknown>;
 }
 
 export function workersAiRestClient(
@@ -21,7 +21,7 @@ export function workersAiRestClient(
       "Set a valid CLOUDFLARE_ACCOUNT_ID and a separate CLOUDFLARE_AI_TOKEN with Workers AI Read/Edit permissions.",
     );
   return {
-    async run(model, input) {
+    async run(model, input, signal) {
       if (!allowedModels.includes(model))
         throw new InputError("Unapproved Workers AI model.");
       let response: Response;
@@ -35,7 +35,10 @@ export function workersAiRestClient(
               "content-type": "application/json",
             },
             body: JSON.stringify(input),
-            signal: AbortSignal.timeout(60000),
+            signal: AbortSignal.any([
+              AbortSignal.timeout(60000),
+              ...(signal ? [signal] : []),
+            ]),
           },
         );
       } catch (error) {

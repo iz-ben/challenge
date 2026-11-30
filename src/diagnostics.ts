@@ -1,12 +1,15 @@
 import { inspectConfiguration } from "./configuration";
 import { documentationSources, lookupGuidance } from "./guidance";
-import type { DiagnosticInput, DiagnosticReport } from "./schema";
+import type { DiagnosticInput, DiagnosticReport, IssueClass } from "./schema";
 
 const environmentSource = documentationSources.environments;
 const bindingSource = documentationSources.bindings;
 const permissionsSource = documentationSources.permissions;
 
-export function diagnose(input: DiagnosticInput): DiagnosticReport {
+export function diagnose(
+  input: DiagnosticInput,
+  candidateClass?: IssueClass,
+): DiagnosticReport {
   const inspection = inspectConfiguration(input);
   const location = inspection.environment
     ? `environment "${inspection.environment}"`
@@ -34,11 +37,17 @@ export function diagnose(input: DiagnosticInput): DiagnosticReport {
   const permissionError =
     /\b(authentication|authorization|unauthorized|forbidden|permission(?:s)?|access denied)\b|\b(?:10000|9109)\b/i.test(
       input.error,
-    );
+    ) ||
+    (candidateClass === "deployment_permission_error" &&
+      /\bCloudflare deployment API rejects access\b/i.test(input.error));
   const bindingError =
     /\b(binding|bindings)\b|cannot read properties of undefined/i.test(
       input.error,
-    );
+    ) ||
+    ((candidateClass === "missing_binding" ||
+      candidateClass === "environment_config_mismatch") &&
+      Boolean(input.expectedBinding) &&
+      /\bundefined\b/i.test(input.error));
 
   if (!input.command) {
     report.questions.push(

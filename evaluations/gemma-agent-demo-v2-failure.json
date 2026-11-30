@@ -1,0 +1,47 @@
+{
+  "startedAt": "2026-11-30T14:47:42.492Z",
+  "completedAt": "2026-11-30T14:47:53.383Z",
+  "promptVersion": "workers-triage-agent-v2",
+  "index": {
+    "corpusHash": "2ed3974564b3b2f507d979d7c61bd4e38a54bcf20a3fcc68b6b1fade2da503a7",
+    "generatedAt": "2026-11-30T13:44:42.997Z",
+    "policy": {
+      "minimumSimilarity": 0.9618591687645981,
+      "minimumMargin": 0
+    }
+  },
+  "results": [
+    {
+      "id": "cmp-01",
+      "status": "failed",
+      "passed": false,
+      "error": "Agent must inspect the configuration before other tools."
+    },
+    {
+      "id": "cmp-07",
+      "status": "failed",
+      "passed": false,
+      "error": "Agent must inspect evidence before asking or finishing."
+    },
+    {
+      "id": "cmp-15",
+      "status": "failed",
+      "passed": false,
+      "error": "Agent must inspect the configuration before other tools."
+    },
+    {
+      "id": "cmp-16",
+      "status": "failed",
+      "passed": false,
+      "error": "Agent must inspect evidence before asking or finishing."
+    },
+    {
+      "id": "cmp-23",
+      "status": "failed",
+      "passed": false,
+      "error": "Agent must inspect evidence before asking or finishing."
+    }
+  ],
+  "demoGatePassed": false,
+  "limitation": "Known synthetic walkthroughs, not fresh held-out evaluation, customer readiness, deployed AI-binding validation, or browser evidence. Session persistence is separately tested in the Workers runtime."
+}

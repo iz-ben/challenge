@@ -1,6 +1,10 @@
 import { runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { describe, expect, it, vi } from "vitest";
+import {
+  indexedCandidateProvider,
+  loadDemoIndex,
+} from "../src/agent-candidate";
 import type { ConversationProvider } from "../src/conversation";
 import { fixtures } from "../src/fixtures";
 
@@ -30,6 +34,76 @@ function askingProvider() {
 }
 
 describe("persistent agent coordination", () => {
+  it("resets while Gemma is pending without starting Llama or restoring state", async () => {
+    await runInDurableObject(session(), async (instance) => {
+      let start!: () => void;
+      const ready = new Promise<void>((resolve) => {
+        start = resolve;
+      });
+      const classifier = vi
+        .spyOn(instance, "candidateProvider")
+        .mockReturnValue({
+          async classify() {
+            start();
+            return new Promise(() => {});
+          },
+        });
+      const model = askingProvider();
+      const conversation = vi
+        .spyOn(instance, "conversationProvider")
+        .mockReturnValue(model.provider);
+      try {
+        const pending = instance.chat(input(), crypto.randomUUID());
+        await ready;
+        await instance.reset();
+        expect(await pending).toMatchObject({
+          error: expect.stringContaining("cancelled"),
+        });
+        expect(model.calls()).toBe(0);
+        expect((await instance.snapshot()).agentTurns).toBeUndefined();
+      } finally {
+        classifier.mockRestore();
+        conversation.mockRestore();
+      }
+    });
+  });
+  it("persists the candidate and deduplicates both models without storing vectors", async () => {
+    await runInDurableObject(session(), async (instance) => {
+      const index = await loadDemoIndex();
+      const reference = index.referenceEmbeddings.find(
+        (entry) => entry.issueClass === "missing_binding",
+      );
+      if (!reference) throw new Error("Missing reference.");
+      const embed = vi.fn(async () => ({
+        vectors: [reference.vector],
+        promptTokens: 12,
+      }));
+      const classifier = vi
+        .spyOn(instance, "candidateProvider")
+        .mockReturnValue(indexedCandidateProvider({ embed }));
+      const model = askingProvider();
+      const conversation = vi
+        .spyOn(instance, "conversationProvider")
+        .mockReturnValue(model.provider);
+      try {
+        const id = crypto.randomUUID();
+        const first = await instance.chat(input(), id);
+        expect(first).toHaveProperty("turn");
+        expect(await instance.chat(input(), id)).toEqual(first);
+        expect(embed).toHaveBeenCalledTimes(1);
+        expect(model.calls()).toBe(2);
+        expect(
+          (await instance.snapshot()).agentTurns?.[0]?.candidate.status,
+        ).toBe("classified");
+        expect(JSON.stringify(await instance.snapshot())).not.toContain(
+          '"vector"',
+        );
+      } finally {
+        classifier.mockRestore();
+        conversation.mockRestore();
+      }
+    });
+  });
   it("leaves internal inference disabled without the production gate", async () => {
     const result = await session().chat(input(), crypto.randomUUID());
     expect(result).toMatchObject({

@@ -123,3 +123,9 @@ organize/move docs in the /doc dir
 ```text
 this is a demo project and gemma won. no customers usage expected. add workin scenarios to docs
 ```
+
+## 19. Gemma agent integration after comparison merge
+
+```text
+next
+```

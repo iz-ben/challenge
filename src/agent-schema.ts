@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { candidateSchema } from "./agent-candidate";
 import { inputSchema, issueClassSchema } from "./schema";
 
 export const agentSubmissionSchema = z
@@ -98,7 +99,11 @@ export const agentTurnSchema = agentSubmissionSchema
       )
       .max(5),
     model: z.literal("@cf/meta/llama-3.3-70b-instruct-fp8-fast"),
-    promptVersion: z.literal("workers-triage-agent-v1"),
+    promptVersion: z.enum([
+      "workers-triage-agent-v1",
+      "workers-triage-agent-v2",
+      "workers-triage-agent-v3",
+    ]),
     modelRequests: z.number().int().min(1).max(6),
     usage: z
       .object({
@@ -106,12 +111,7 @@ export const agentTurnSchema = agentSubmissionSchema
         completionTokens: z.number().int().nonnegative().nullable(),
       })
       .strict(),
-    candidate: z
-      .object({
-        status: z.literal("unavailable"),
-        reason: z.literal("validated-index-not-configured"),
-      })
-      .strict(),
+    candidate: candidateSchema,
   })
   .strict();
 
