@@ -16,6 +16,8 @@
     "embeddings:evaluate": "tsx scripts/embeddings.ts evaluate",
     "models:compare": "tsx scripts/compare-models.ts",
     "demo:evaluate": "tsx scripts/evaluate-demo-agent.ts",
+    "release:preflight": "tsx scripts/release.ts preflight",
+    "release:smoke": "tsx scripts/release.ts smoke",
     "build": "wrangler deploy --env='' --dry-run --outdir dist",
     "deploy": "wrangler deploy --env=''",
     "check": "npm run typecheck && npm run lint && npm test && npm run test:browser && npm run build"

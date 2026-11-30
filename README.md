@@ -4,7 +4,7 @@ A read-only Workers deployment troubleshooting project built on Cloudflare Worke
 
 **Demo project: Gemma classification is integrated with the bounded Llama agent and six known walkthroughs passed real REST inference. No customer usage is expected.** Turnstile controls, persistent inference caps, and a gated chat UI/HTTP route are implemented. Inference remains disabled by default; real-widget/deployed verification and deployment are unfinished.
 
-Documentation: [delivery plan](doc/plan.md), [manual review](doc/MANUAL_REVIEW.md), and [prompt history](doc/PROMPT_HISTORY.md).
+Documentation: [delivery plan](doc/plan.md), [manual review](doc/MANUAL_REVIEW.md), [deployment runbook](doc/DEPLOYMENT.md), and [prompt history](doc/PROMPT_HISTORY.md).
 
 Start with the [working demo scenarios](doc/DEMO_SCENARIOS.md): three current UI walkthroughs, four recorded Gemma successes, and an unsupported-case abstention.
 
@@ -18,7 +18,7 @@ npm run dev
 
 Open the localhost URL printed by Wrangler. Default **Deterministic preview** makes no AI or Turnstile calls. Load a sanitized example, select **Inspect evidence**, and update the input to answer questions. Chronological history and sanitized evidence survive reloads; **Delete session** clears stored evidence and the form.
 
-The `local` Wrangler environment intentionally has no AI binding. The production configuration declares `AI`, but the application does not call it yet. The missing-local-AI warning is expected; no Cloudflare credentials are needed locally or in tests.
+The `local` Wrangler environment intentionally has no AI binding. The production configuration declares `AI`, but inference remains disabled. The missing-local-AI warning is expected; no Cloudflare credentials are needed locally or in tests.
 
 ```sh
 npx playwright install chromium
@@ -46,6 +46,7 @@ npm run eval
 - Cookie-owned Turnstile challenges, one-hour inference authorization, global token-replay protection, per-session throttling, and atomic daily inference reservations.
 - Mode-aware known scenarios, gated HTTP chat, structured follow-ups, chronological mixed history, candidate/tool/usage provenance, and copy/download admin summaries.
 - Credential-free GitHub Actions CI; commits do not deploy.
+- A main-only manual production workflow with checks, protected-environment wiring, serialized/stale-release guards, disabled inference, and revision-aware no-AI HTTPS health receipts. Actual deployment remains unverified.
 
 Supported configuration inspection: KV, R2, D1, service bindings, Durable Objects, queue producers, AI, static assets, and vars. It does not verify resource existence or runtime secrets.
 
@@ -108,11 +109,11 @@ These commands are billable. The default checks the four accepted comparison sce
 
 ## Remaining before an AI/live demo
 
-Gemma integration, named REST flows, controls, and gated widget/chat UI are complete. Next implement the manual deployment workflow and configure the actual demo hostname/widget/account, then verify the real widget and deployed binding/browser flows under controlled access before public enablement. A new broad classifier study is not required; generalization claims need fresh evaluation.
+Gemma integration, named REST flows, controls, gated widget/chat UI, and manual deployment workflow are implemented. Next configure the actual GitHub production protections and demo hostname/widget/account, then verify a disabled-inference deployment and real widget/binding/browser flows under controlled access before public enablement. A new broad classifier study is not required; generalization claims need fresh evaluation.
 
 Keep session isolation, read-only tools, secret redaction, bounded inference cost, and a kill switch. Hosted access controls should match the demo audience; no customer rollout is planned. Cloudflare-support routing remains unavailable without explicit platform evidence.
 
-Then configure Cloudflare account resources and scoped credentials, implement the manually triggered production deployment workflow, and complete real-model, observability, and browser release gates in [plan.md](doc/plan.md). Do not present the foundation as the completed assignment.
+Follow the [deployment runbook](doc/DEPLOYMENT.md) for bootstrap, scoped credentials, **Actions > Deploy production > Run workflow** on `main`, and rollback limits. Complete real-model, observability, and browser release gates in [plan.md](doc/plan.md). Do not present implemented release plumbing as a verified live demo.
 
 No deployment has been attempted. A future deployment token should use temporary Workers product-level Admin for creation and individual-Worker Editor for updates. No customer API token belongs in this application.
 
