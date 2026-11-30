@@ -1,3 +1,5 @@
+import { type DiagnosticInput, inputSchema } from "./schema";
+
 export function redact(text: string): string {
   return text
     .replace(
@@ -15,8 +17,6 @@ export function redact(text: string): string {
       "$1[REDACTED]$3",
     );
 }
-
-import { type DiagnosticInput, inputSchema } from "./schema";
 
 export function sanitizeDiagnosticInput(
   input: DiagnosticInput,
