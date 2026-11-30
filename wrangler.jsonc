@@ -28,8 +28,8 @@
   "vars": {
     "INFERENCE_ENABLED": "false",
     "REVISION": "development",
-    "TURNSTILE_SITE_KEY": "",
-    "TURNSTILE_HOSTNAME": "",
+    "TURNSTILE_SITE_KEY": "0x4AAAAAAGZ7n5dRtuaL-dHj",
+    "TURNSTILE_HOSTNAME": "workers-triage.leobenkim.workers.dev",
     "DAILY_AI_REQUEST_LIMIT": "100",
     "DAILY_AI_INPUT_LIMIT": "250000",
     "DAILY_AI_OUTPUT_LIMIT": "20000",
