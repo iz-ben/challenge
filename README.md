@@ -2,7 +2,7 @@
 
 A read-only Workers deployment troubleshooting project built on Cloudflare Workers and a SQLite-backed Durable Object with the Agents SDK Lifecycle.
 
-**Demo project: Gemma classification is integrated with the bounded Llama agent and six known walkthroughs passed real REST inference. No customer usage is expected.** Turnstile controls, persistent inference caps, and a gated chat UI/HTTP route are implemented. Inference remains disabled by default; real-widget/deployed verification and deployment are unfinished.
+**Demo project: Gemma classification is integrated with the bounded Llama agent and six known walkthroughs passed real REST inference. No customer usage is expected.** A [deterministic preview](https://workers-triage.leobenkim.workers.dev) is deployed with inference disabled. Turnstile controls, persistent inference caps, and gated chat UI/HTTP are implemented; real-widget/deployed-inference verification and protected GitHub release remain unfinished.
 
 Documentation: [delivery plan](doc/plan.md), [manual review](doc/MANUAL_REVIEW.md), [deployment runbook](doc/DEPLOYMENT.md), and [prompt history](doc/PROMPT_HISTORY.md).
 
@@ -46,7 +46,7 @@ npm run eval
 - Cookie-owned Turnstile challenges, one-hour inference authorization, global token-replay protection, per-session throttling, and atomic daily inference reservations.
 - Mode-aware known scenarios, gated HTTP chat, structured follow-ups, chronological mixed history, candidate/tool/usage provenance, and copy/download admin summaries.
 - Credential-free GitHub Actions CI; commits do not deploy.
-- A main-only manual production workflow with checks, protected-environment wiring, serialized/stale-release guards, disabled inference, and revision-aware no-AI HTTPS health receipts. Actual deployment remains unverified.
+- A main-only manual production workflow with checks, protected-environment wiring, serialized/stale-release guards, disabled inference, and revision-aware no-AI HTTPS health receipts. The first CLI bootstrap and no-AI HTTP/session checks passed; protected workflow execution remains pending.
 
 Supported configuration inspection: KV, R2, D1, service bindings, Durable Objects, queue producers, AI, static assets, and vars. It does not verify resource existence or runtime secrets.
 
@@ -109,13 +109,13 @@ These commands are billable. The default checks the four accepted comparison sce
 
 ## Remaining before an AI/live demo
 
-Gemma integration, named REST flows, controls, gated widget/chat UI, and manual deployment workflow are implemented. Next configure the actual GitHub production protections and demo hostname/widget/account, then verify a disabled-inference deployment and real widget/binding/browser flows under controlled access before public enablement. A new broad classifier study is not required; generalization claims need fresh evaluation.
+Gemma integration, named REST flows, controls, gated widget/chat UI, and manual deployment workflow are implemented. The first disabled-inference CLI bootstrap passed genuine HTTPS health and deterministic-session checks. Next configure GitHub production protections and per-Worker Editor credentials, prove a protected manual update, and configure the real widget for the deployed hostname. Real widget/binding/browser flows need controlled verification before public enablement. A new broad classifier study is not required; generalization claims need fresh evaluation.
 
 Keep session isolation, read-only tools, secret redaction, bounded inference cost, and a kill switch. Hosted access controls should match the demo audience; no customer rollout is planned. Cloudflare-support routing remains unavailable without explicit platform evidence.
 
 Follow the [deployment runbook](doc/DEPLOYMENT.md) for bootstrap, scoped credentials, **Actions > Deploy production > Run workflow** on `main`, and rollback limits. Complete real-model, observability, and browser release gates in [plan.md](doc/plan.md). Do not present implemented release plumbing as a verified live demo.
 
-No deployment has been attempted. A future deployment token should use temporary Workers product-level Admin for creation and individual-Worker Editor for updates. No customer API token belongs in this application.
+The [bootstrap receipt](doc/DEPLOYMENT.md#bootstrap-receipt-2026-11-30) records the source commit, Worker version UUID, URL, UTC checks, and limitations. Transition from temporary bootstrap access to individual-Worker Editor for updates, then revoke bootstrap access. No customer API token belongs in this application.
 
 ## Public-demo controls
 

@@ -2,7 +2,7 @@
 
 Repository overview: [README](../README.md). Detailed checks: [manual review](MANUAL_REVIEW.md).
 
-Status: Gemma is selected for a curated synthetic demo; no customer usage is expected. Candidate integration, bounded Llama execution, six real REST walkthroughs, memory, CI, comparisons, Turnstile verification, global reservations, gated widget/chat UI/HTTP, and manual deployment workflow are implemented. Broad research gates remain unmet. GitHub protection/account/widget setup, actual workflow/deployment exercise, and real-widget/deployed-binding/browser checks remain pending. See the [release runbook](DEPLOYMENT.md).
+Status: Gemma is selected for a curated synthetic demo; no customer usage is expected. Candidate integration, bounded Llama execution, six real REST walkthroughs, memory, CI, comparisons, Turnstile verification, global reservations, gated widget/chat UI/HTTP, and manual deployment workflow are implemented. The first disabled-inference CLI bootstrap and no-AI HTTPS/session checks passed; see the [receipt](DEPLOYMENT.md#bootstrap-receipt-2026-11-30). Broad research gates remain unmet. GitHub protections, per-Worker Editor transition, protected workflow exercise, widget setup, and real-widget/deployed-AI/browser checks remain pending.
 
 Demo acceptance is based on the [working scenarios](DEMO_SCENARIOS.md), honest abstention, read-only evidence/routing, memory, and bounded cost. This is not a production customer-support release. Recorded benchmark failures and calibration constraints remain unchanged.
 
@@ -177,15 +177,15 @@ Keep the demo fixture-focused, with no customer-data or production-support promi
 66. [ ] **User:** Enable GitHub Actions and configure the `production` environment with `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` secrets and exact `DEMO_URL` variable. Restrict it to `main` with required approval before storing credentials; deployment is explicitly initiated through **Actions > Deploy production > Run workflow**. Protect `main` with required CI checks before merging.
 67. [x] **Implementation:** Deployment credentials are referenced only in the protected production deploy step. Pull-request/check jobs are credential-free; paid real-model evaluation stays separately approved. Actual environment protections require user setup.
 68. [x] **Implementation:** Local build and Wrangler production dry run pass. A dry run checks packaging, not live permissions or model access.
-69. [ ] **Implementation/User:** First deploy with inference disabled using temporary Workers product-level Admin access. This creates the Worker, its bindings, and SQLite Durable Object namespace. Then create the per-Worker Editor deployment token, replace the CI credential, and revoke the bootstrap token.
+69. [ ] **Implementation/User:** First approved CLI bootstrap succeeded with inference disabled at `cf033c6`, Worker version `34eee639-640a-4a43-a6ce-98ba1ef9d56f`; Wrangler reported both SQLite Durable Object classes, AI, and assets. Create the per-Worker Editor deployment token, configure protected CI credentials, verify its update permissions, and revoke bootstrap access. The credential's scope/expiry was not independently inspected.
 70. [ ] **User:** In the Worker's **Settings**, confirm `workers.dev`, the AI binding, Durable Object binding, expected public variables, and the Turnstile secret. Keep Wrangler as the source of truth for non-secret settings.
 71. [ ] **Implementation/User:** Run an approved, sanitized inference smoke check for both selected models through the deployed AI binding. Verify embedding shape/dimensions and LLM/tool-call handling.
 72. [ ] **Implementation:** Generate and commit the finalized reference-embedding dataset if not already generated; deploy it with the application.
 73. [ ] **User:** Inspect Workers AI usage and Workers/Durable Objects metrics. Approve any plan upgrade before enabling paid overage.
 74. [ ] **Implementation/User:** Enable inference only after Turnstile, ownership checks, inference budgets, and release gates are working.
 75. [ ] **Implementation:** Test the actual HTTPS URL in a browser: every supported fixture, follow-up questions, memory after reload, fresh-session isolation, reset, and escalation summary.
-76. [ ] **Implementation:** Verify public endpoints reject invalid input and unauthorized requests without inference. Verify provider/limit failures produce visible errors, not success-shaped fallbacks.
-77. [ ] **Implementation/User:** Cheap no-AI health and Actions receipt plumbing record commit/tag, URL, UTC check time, with Wrangler version UUID in logs. Preserve the first actual release receipt/version; no deployment has been attempted.
+76. [ ] **Implementation:** Bootstrap HTTPS checks verified missing-cookie, malformed-input, cross-origin, disabled-chat, and unconfigured-widget rejection without inference, plus deterministic stored-turn reload/reset. Deployed provider/limit failure handling and the full enabled release checks remain pending.
+77. [x] **Implementation:** Preserved the first CLI bootstrap receipt with commit/tag, URL, UTC health/API checks, and Worker version UUID in [DEPLOYMENT.md](DEPLOYMENT.md#bootstrap-receipt-2026-11-30). Health matched the deployed SHA and confirmed inference disabled. The Actions receipt path remains unexercised.
 
 ### CI/CD gate: manually triggered production updates
 
