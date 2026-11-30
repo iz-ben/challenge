@@ -113,3 +113,17 @@ a {
 #status {
   min-height: 1.5rem;
 }
+[hidden] {
+  display: none;
+}
+#verification {
+  border: 1px solid #dce0e7;
+  padding: 1rem;
+  background: white;
+}
+#mode-notice {
+  display: block;
+}
+[aria-busy="true"] {
+  opacity: 0.8;
+}

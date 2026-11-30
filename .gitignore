@@ -10,3 +10,5 @@ dist/
 coverage/
 *.tsbuildinfo
 artifacts/
+test-results/
+playwright-report/

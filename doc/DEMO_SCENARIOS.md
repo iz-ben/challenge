@@ -2,9 +2,9 @@
 
 This is a synthetic, reviewer-facing demo, not a customer support service. **EmbeddingGemma 2 is the selected demo classifier:** its conservative policy accepted four supported comparison cases correctly with no unsafe acceptances in that run. The tradeoff is frequent abstention, not broad troubleshooting coverage.
 
-The browser currently runs deterministic checks. The four Gemma examples below now also passed the internal Gemma/Llama REST agent loop; they are not extra UI buttons or deployed browser flows. No new inference run or deployment is needed to review the committed results.
+The default browser mode runs deterministic checks because inference remains disabled. With approved inference enabled, agent mode includes all six known scenarios as buttons. Their internal Gemma/Llama REST results are recorded; this does not prove deployed browser inference. No new paid run is needed to review the committed results.
 
-Anonymous Turnstile access is selected. Server-side verification and daily inference reservations are implemented, but the widget and live chat are not connected yet. Follow [the controls review](MANUAL_REVIEW.md#public-demo-controls-review); do not treat the fixture UI as a protected live agent.
+Anonymous Turnstile access, server-side verification, daily reservations, and gated widget/chat UI are implemented. Follow [the chat UI review](MANUAL_REVIEW.md#gated-chat-ui-review); do not enable inference before actual widget/account/deployed checks.
 
 ## Click-through scenarios available now
 
@@ -17,6 +17,10 @@ From the repository root, run `npm run dev` and open the URL Wrangler prints. Se
 | Account administrator required | Identifies reported deployment permission/role limitations; produces an account-admin summary | Escalation distinct from a developer fix or Cloudflare support ticket |
 
 Reload after a result to demonstrate stored session evidence. Use **Delete session** to demonstrate reset. All examples are sanitized; do not supply customer logs or credentials. Current preview behavior does not prove Gemma inference or Llama tool selection.
+
+## Gated agent-mode walkthrough
+
+The default local configuration deliberately disables AI; do not change it just to make the agent selector available. Credential-free `npm run test:browser` exercises the UI with mocked widget/API responses. For a later approved live review with a configured real widget, AI binding, and budgets: select agent mode, complete verification, load a known case, and select **Run agent**. Inspect candidate/abstention, tool provenance, questions, and routing. Supply new facts in the structured fields; free-text follow-ups remain unverified. Reload should restore memory/current verification, and reset should clear evidence and require a fresh challenge. Provider/limit failures must remain errors, never substitute preview answers.
 
 ## Recorded Gemma successes
 

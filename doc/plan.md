@@ -2,7 +2,7 @@
 
 Repository overview: [README](../README.md). Detailed checks: [manual review](MANUAL_REVIEW.md).
 
-Status: Gemma is selected for a curated synthetic demo; no customer usage is expected. Candidate integration, bounded Llama execution, six known real REST walkthroughs, memory, CI, comparisons, public Turnstile verification, and global inference reservations are implemented. Broad research gates remain unmet. Widget/chat UI, real-widget/deployed-binding/browser verification, and deployment remain pending.
+Status: Gemma is selected for a curated synthetic demo; no customer usage is expected. Candidate integration, bounded Llama execution, six real REST walkthroughs, memory, CI, comparisons, Turnstile verification, global reservations, and gated widget/chat UI/HTTP are implemented. Broad research gates remain unmet. Manual deployment workflow, account/widget setup, and real-widget/deployed-binding/browser checks remain pending.
 
 Demo acceptance is based on the [working scenarios](DEMO_SCENARIOS.md), honest abstention, read-only evidence/routing, memory, and bounded cost. This is not a production customer-support release. Recorded benchmark failures and calibration constraints remain unchanged.
 
@@ -120,7 +120,9 @@ Each phase depends on the applicable earlier phases. Owner labels distinguish im
 
 **Access decision settled:** anonymous public demo with Turnstile, not a reviewer allowlist. Cookie-bound nonce/hostname/action/freshness checks and a global token-hash claim precede authorization. Server-side controls are implemented; real-widget validation is still pending.
 
-**Next demo work:** connect the Turnstile widget and live chat UI, then verify deployed/browser flows. No additional model-selection decision or broad corpus expansion blocks this curated demo.
+**Widget/chat implementation completed:** mode-aware known scenarios share the private CLI's registry; cookie-owned HTTP chat uses the existing agent/authorization/budget guards. Preview remains available without AI. Chromium checks cover a real local preview/DO flow plus mocked widget/agent behavior, not deployed inference. The default flag remains false.
+
+**Next demo work:** implement manual deployment CI/CD, configure account/widget/hostname, then validate real-widget and deployed/browser flows under controlled access before public enablement. No model-selection decision or broad corpus expansion blocks the curated demo.
 
 ### Phase D: agent loop and persistent memory
 
@@ -143,19 +145,19 @@ Each phase depends on the applicable earlier phases. Owner labels distinguish im
 
 Keep the demo fixture-focused, with no customer-data or production-support promise. Session ownership, redaction, read-only execution, inference limits, and the kill switch still matter. Turnstile is the selected public access control. A reviewer-only Access deployment is not the chosen path.
 
-43. [ ] **Implementation:** Build a small accessible chat UI with fixture buttons, pasted configuration/error fields, follow-up responses, and visible diagnostic progress.
-44. [ ] **Implementation:** Show evidence-backed results, uncertainty, developer steps, and a copy/download escalation summary.
-45. [ ] **Implementation:** Clearly label example mode, unsupported cases, and the application's advisory/read-only scope.
-46. [ ] **Implementation:** Warn against real secrets and detect/redact recognizable credentials before persistence or inference. State that automatic detection is not comprehensive.
-47. [ ] **Implementation:** Use secure session cookies and server-side ownership checks for all state, chat, and streaming/WebSocket endpoints. Validate request origins.
-48. [ ] **Implementation:** Support session reset/deletion and automatic expiry after seven days of inactivity; document what is stored and for how long.
+43. [x] **Implementation:** Build labeled preview/agent modes, fixture buttons, pasted evidence, structured follow-ups, and visible bounded-request progress. This is buffered HTTP, not streaming.
+44. [x] **Implementation:** Show evidence/routing, questions, candidate abstention/provenance, actual tool sequence/usage, and copy/download admin summaries.
+45. [x] **Implementation:** Label synthetic examples, unsupported cases, candidate-only classification, and advisory/read-only scope. No automatic mock/preview fallback.
+46. [x] **Implementation:** Warn against real secrets; redact before server persistence/inference and restore sanitized evidence after save. Detection remains explicitly incomplete.
+47. [x] **Implementation:** Apply secure cookies, server-derived ownership, same-origin JSON validation, and strict submission schemas to state/chat. No streaming/WebSocket endpoint is introduced.
+48. [x] **Implementation:** Reset/delete and seven-day expiry remove evidence/authorization. UI reset clears fields and prevents late asynchronous updates; stored memory restores after reload.
 49. [ ] **User:** In **Turnstile**, create a Managed widget restricted to the exact demo hostname. Copy its public sitekey and private secret separately.
 50. [ ] **Implementation:** Use Turnstile test keys only locally. Set the real sitekey as public configuration and the real secret as `TURNSTILE_SECRET_KEY` through Wrangler secrets or the dashboard.
 51. [x] **Implementation:** Validate Turnstile server-side before authorizing the cookie-owned session; check hostname/action/nonce/freshness and fail closed. Atomically claim token hashes globally before validation to close the provider's eventual-consistency replay window. Authorization expires after one hour; reset/expiry revokes it. Real-widget checks remain pending.
 52. [ ] **Implementation:** Start with explicit adjustable limits: 32 KiB total submitted text per turn, five tool steps per turn, ten turns per session, and bounded LLM output. Enforce model token limits before sending requests.
 53. [x] **Implementation:** Add ten-second per-session throttling and global atomic daily reservations: 100 model requests, 250,000 conservative input credits, 20,000 reserved output tokens, and 200 verification attempts. Reserve before every hosted Gemma/Llama call, retain failed/cancelled reservations, and return explicit limits/retry information. Input credits are UTF-8 request bytes plus 1,024 headroom, not exact tokenizer accounting; exact input-token accounting remains separate.
-54. [ ] **Implementation:** Keep prompts, configurations, tokens, and conversation bodies out of operational logs. Log only sanitized metadata, errors, timings, and usage.
-55. [ ] **Implementation:** Render generated output safely; do not insert untrusted HTML. Add appropriate security headers and a content-security policy permitting required Turnstile resources.
+54. [x] **Implementation:** Keep evidence, messages, tokens, and raw provider bodies out of logs. HTTP chat correlates request/turn IDs with existing model/tool/budget metadata.
+55. [x] **Implementation:** Render untrusted text through DOM text nodes and allow only official HTTPS source links. Both Static Assets `_headers` and Worker API CSP permit only the required Turnstile origin, without unsafe-inline. Real-widget CSP verification remains pending.
 
 ### Phase F: testing and evaluations
 
@@ -163,7 +165,7 @@ Keep the demo fixture-focused, with no customer-data or production-support promi
 57. [x] **Implementation:** Add scripted-provider Workers-runtime tests for the loop, session isolation, persistent/reset/expired memory, provider/tool failures, duplicate work, interrupted receipts, and reset during inference.
 58. [x] **Implementation:** Test malformed/oversized input, prompt injection, missing evidence, overlapping symptoms, and session isolation. Scripted Turnstile tests cover invalid metadata, replay across sessions, verification failure caps, expiry/reset races, and UTC rollover. Real-widget/browser checks remain pending.
 59. [x] **Implementation:** Run deterministic CI using scripted model providers; clearly separate it from genuine model evaluation.
-60. [ ] **Implementation:** Genuine three-model classification and six known agent/tool/disposition REST flows are recorded with usage and failures. Deployed-binding checks, production latency, and browser release evaluation remain pending.
+60. [ ] **Implementation:** Genuine classification and six known REST agent flows remain recorded. HTTP tests use scripted providers; Chromium tests use real local preview storage and mocked live APIs/widgets. Deployed-binding checks, real-widget behavior, production latency, and browser release evaluation remain pending.
 61. [ ] **Implementation:** Demo acceptance: all deterministic checks pass; session/credential isolation holds; the documented named scenarios work end to end with correct evidence/routing and unsupported inputs are not forced into a diagnosis. Keep the original 90% broad research gate in the benchmark; do not relabel its failures as passes.
 62. [ ] **Implementation:** Report sample counts and failures alongside aggregate scores. Small fixture results demonstrate this bounded scope, not general troubleshooting reliability.
 63. [ ] **Implementation:** Compare against a deterministic error-pattern baseline on the eventual release protocol. Clef-flash and Llama-only classification experiments are complete, but no result qualifies for promotion.

@@ -141,3 +141,9 @@ Response to the hosted-access decision form:
 ```text
 anonymous_turnstile
 ```
+
+## 21. Gated chat UI after controls merge
+
+```text
+next
+```

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { embeddingModel } from "./classifier";
 import { corpusCases } from "./corpus";
-import rawIndex from "./data/demo-embedding-index.json";
+import rawIndex from "./data/demo-embedding-index.json" with { type: "json" };
 import {
   classifyEvidence,
   type EmbeddingIndex,

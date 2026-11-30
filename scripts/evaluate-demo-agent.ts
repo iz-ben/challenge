@@ -5,25 +5,17 @@ import {
   loadDemoIndex,
 } from "../src/agent-candidate";
 import type { AgentTurn } from "../src/agent-schema";
-import { comparisonHeldOut } from "../src/comparison-corpus";
 import { restConversationProvider } from "../src/conversation";
+import { demoScenarios } from "../src/demo-scenarios";
 import { restEmbeddingProvider } from "../src/embeddings";
 import { InputError } from "../src/errors";
-import { fixtures } from "../src/fixtures";
 import type { Disposition, IssueClass } from "../src/schema";
 import { workersAiRestClient } from "../src/workers-ai-rest";
 import { saveArtifact } from "./artifacts";
 
 try {
   const args = process.argv.slice(2);
-  const ids = [
-    "cmp-01",
-    "cmp-07",
-    "cmp-15",
-    "cmp-16",
-    "cmp-23",
-    "environment-reference",
-  ];
+  const ids = demoScenarios.map((fixture) => fixture.id);
   const selected =
     args.length === 1 && args[0]?.startsWith("--scenario=")
       ? args[0].slice("--scenario=".length)
@@ -54,9 +46,7 @@ try {
     | { id: string; status: "failed"; passed: false; error: string }
   )[] = [];
   for (const id of selected ? [selected] : ids) {
-    const fixture =
-      comparisonHeldOut.find((entry) => entry.id === id) ??
-      fixtures.find((entry) => entry.id === id);
+    const fixture = demoScenarios.find((entry) => entry.id === id);
     if (!fixture) throw new InputError("Missing named demo scenario.");
     try {
       const turn = await runAgentTurn(

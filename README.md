@@ -2,7 +2,7 @@
 
 A read-only Workers deployment troubleshooting project built on Cloudflare Workers and a SQLite-backed Durable Object with the Agents SDK Lifecycle.
 
-**Demo project: Gemma classification is integrated with the bounded Llama agent and six known walkthroughs passed real REST inference. No customer usage is expected.** Public Turnstile verification and persistent inference caps are implemented. The browser UI remains deterministic; live chat, real-widget/deployed verification, and deployment are unfinished.
+**Demo project: Gemma classification is integrated with the bounded Llama agent and six known walkthroughs passed real REST inference. No customer usage is expected.** Turnstile controls, persistent inference caps, and a gated chat UI/HTTP route are implemented. Inference remains disabled by default; real-widget/deployed verification and deployment are unfinished.
 
 Documentation: [delivery plan](doc/plan.md), [manual review](doc/MANUAL_REVIEW.md), and [prompt history](doc/PROMPT_HISTORY.md).
 
@@ -16,16 +16,17 @@ npm ci
 npm run dev
 ```
 
-Open the localhost URL printed by Wrangler. Load a sanitized example, select **Inspect evidence**, and update the input to answer follow-up questions. Memory survives reloads; **Delete session** removes its evidence.
+Open the localhost URL printed by Wrangler. Default **Deterministic preview** makes no AI or Turnstile calls. Load a sanitized example, select **Inspect evidence**, and update the input to answer questions. Chronological history and sanitized evidence survive reloads; **Delete session** clears stored evidence and the form.
 
 The `local` Wrangler environment intentionally has no AI binding. The production configuration declares `AI`, but the application does not call it yet. The missing-local-AI warning is expected; no Cloudflare credentials are needed locally or in tests.
 
 ```sh
+npx playwright install chromium
 npm run check
 npm run eval
 ```
 
-`check` covers type checking, Biome, Workers-runtime tests, and a production packaging dry run. `eval` is only a preliminary deterministic baseline against five separately labeled synthetic cases, **not** real-model accuracy or a completed release evaluation.
+`check` covers type checking, Biome, Workers-runtime tests, Chromium UI tests, and a production packaging dry run. Browser tests own a temporary local server on port 8791; that port must be free. Linux environments missing browser system libraries can use `npx playwright install --with-deps chromium` where installation is authorized (CI does this). `eval` is a preliminary deterministic baseline, **not** real-model accuracy or a completed release evaluation.
 
 ## Implemented
 
@@ -43,6 +44,7 @@ npm run eval
 - Persistent agent follow-ups, tool provenance, usage, request deduplication, attempt limits, cancellation, and reset/expiry handling.
 - A bundled genuine reference index, bounded Gemma candidates, per-step Llama decision schemas, and preserved real-agent walkthrough results.
 - Cookie-owned Turnstile challenges, one-hour inference authorization, global token-replay protection, per-session throttling, and atomic daily inference reservations.
+- Mode-aware known scenarios, gated HTTP chat, structured follow-ups, chronological mixed history, candidate/tool/usage provenance, and copy/download admin summaries.
 - Credential-free GitHub Actions CI; commits do not deploy.
 
 Supported configuration inspection: KV, R2, D1, service bindings, Durable Objects, queue producers, AI, static assets, and vars. It does not verify resource existence or runtime secrets.
@@ -94,7 +96,7 @@ Agent turns are stored separately from existing deterministic turns in the same 
 
 Completed retries reuse saved results; simultaneous identical requests share the active attempt. Failed attempts are not automatically replayed and count toward the ten-attempt session limit. A persisted interrupted attempt requires reset, preventing blind replay after restart. Reset/expiry cancels active work and prevents late results from restoring deleted evidence; cancellation cannot guarantee that a provider stops billing.
 
-**`/api/chat` is still disabled.** Binding-based inference also refuses calls while `INFERENCE_ENABLED` is false. Credential-free tests inject scripted providers; the separately approved CLI uses a private REST token, not a public endpoint.
+**`/api/chat` returns 503 while `INFERENCE_ENABLED` is false or the AI binding is missing.** When deliberately enabled, it accepts `{ id, input, message }` and uses the existing cookie-owned, verified, throttled, globally budgeted session agent. There is no deterministic fallback for model/verification failures. Tests inject scripted providers; the separately approved CLI uses a private REST token.
 
 ```sh
 npm run demo:evaluate
@@ -106,7 +108,7 @@ These commands are billable. The default checks the four accepted comparison sce
 
 ## Remaining before an AI/live demo
 
-Gemma candidate integration, named REST agent flows, and server-side public-demo controls are complete. Next connect the Turnstile widget and live chat UI, then verify the real widget, deployed binding, and browser flows before enabling inference. A new broad classifier study is not required for this demo; any future generalization claim needs fresh evaluation.
+Gemma integration, named REST flows, controls, and gated widget/chat UI are complete. Next implement the manual deployment workflow and configure the actual demo hostname/widget/account, then verify the real widget and deployed binding/browser flows under controlled access before public enablement. A new broad classifier study is not required; generalization claims need fresh evaluation.
 
 Keep session isolation, read-only tools, secret redaction, bounded inference cost, and a kill switch. Hosted access controls should match the demo audience; no customer rollout is planned. Cloudflare-support routing remains unavailable without explicit platform evidence.
 
@@ -118,7 +120,9 @@ No deployment has been attempted. A future deployment token should use temporary
 
 Access is **anonymous with Turnstile**, not a reviewer allowlist. `GET /api/session/challenge` returns a public sitekey, action, and independent cookie-owned `cData`; `POST /api/session/verify` accepts only `{ "token": "..." }`. Server validation checks hostname, action, nonce, and five-minute freshness. Authorization lasts one hour and is revoked by reset/expiry. Tokens are atomically claimed globally before Siteverify, because its replay detection is eventually consistent; only hashes are retained for ten minutes.
 
-Set `TURNSTILE_SITE_KEY` and the exact `TURNSTILE_HOSTNAME` in Wrangler when the demo hostname is known. Store `TURNSTILE_SECRET_KEY` with Wrangler's interactive secret input or the dashboard, never a command argument or committed variable. Empty configuration fails closed. Public dummy keys cannot satisfy these strict metadata checks; credential-free tests mock Siteverify rather than weaken them. The widget is not connected yet.
+Set `TURNSTILE_SITE_KEY` and the exact `TURNSTILE_HOSTNAME` in Wrangler when the demo hostname is known. Store `TURNSTILE_SECRET_KEY` interactively or in the dashboard, never a command argument or committed variable. Empty configuration fails closed. Public dummy keys cannot satisfy the strict metadata checks; tests mock Siteverify rather than weaken them.
+
+With authorized inference enabled, select **Gemma + Llama agent**. The UI loads the official widget only in that mode, sends its token separately from evidence, and waits for server verification. Load one of six known scenarios, select **Run agent**, then update structured fields and add an explicitly unverified follow-up. History shows candidate/abstention, reference provenance, read-only tools, evidence/routing, and actual usage separately from reservations. Reload restores memory and asks the server whether verification is still current; reset revokes access and blocks late UI updates. Summary exports contain only the server-sanitized report.
 
 | Guard | Default |
 | --- | --- |
@@ -131,6 +135,8 @@ Set `TURNSTILE_SITE_KEY` and the exact `TURNSTILE_HOSTNAME` in Wrangler when the
 `DemoControls` is an additional SQLite Durable Object class in the same Worker, not a separate service. Its fixed global actor reserves before every hosted model call; reservations survive session reset and are never refunded, including provider failures, unknown usage, or cancellation. Daily counters roll at 00:00 UTC. Input credits equal serialized request UTF-8 bytes plus 1,024 template-headroom credits; they are conservative accounting, **not exact tokenizer counts or a guarantee against all platform charges**. Output reserves the enforced 512-token cap per Llama call. The existing byte/context/turn bounds remain.
 
 Limit exhaustion returns explicit errors with retry information; metadata-only reservation/rejection and 80%-threshold events support monitoring. There is no public budget-reset endpoint. The separate approved REST evaluation CLI does not use the hosted budget. `/api/chat` remains 503 and `INFERENCE_ENABLED` remains false.
+
+**Browser evidence:** `npm run test:browser` includes a real local deterministic-UI/Durable Object persistence/reset/export flow and four browser tests with mocked API/widget/agent responses. These verify UI behavior, not genuine model or deployed-widget quality. HTTP tests separately exercise the real handler/session with scripted providers. Only Chromium is currently automated. Earlier REST measurements remain unchanged.
 
 ## AI-assisted development evidence
 

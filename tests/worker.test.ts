@@ -1,8 +1,14 @@
 import { runInDurableObject } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 import { describe, expect, it, vi } from "vitest";
+import {
+  indexedCandidateProvider,
+  loadDemoIndex,
+} from "../src/agent-candidate";
 import { turnstileAction } from "../src/demo-controls";
+import { demoScenarios } from "../src/demo-scenarios";
 import { fixtures } from "../src/fixtures";
+import worker from "../src/index";
 import type { SessionState, SessionTurn } from "../src/schema";
 
 const origin = "https://triage.example";
@@ -44,6 +50,107 @@ function input() {
 }
 
 describe("Worker session boundary", () => {
+  it("exposes only safe named agent fixtures and reports disabled inference without an AI binding", async () => {
+    const response = await request("/api/fixtures?mode=agent");
+    expect(await response.json()).toEqual(
+      demoScenarios.map(({ id, title, input }) => ({ id, title, input })),
+    );
+    expect((await request("/api/fixtures?mode=invalid")).status).toBe(400);
+    const health = await worker.fetch(new Request(`${origin}/api/health`), {
+      ...env,
+      INFERENCE_ENABLED: "true",
+    });
+    expect(await health.json()).toMatchObject({ inferenceEnabled: false });
+  });
+
+  it("routes verified chat through the agent, deduplicates both models, and preserves throttle status", async () => {
+    const cookie = await createSession();
+    const stub = env.TRIAGE.getByName(
+      `session:${cookie.slice("__Host-triage=".length)}`,
+    );
+    await runInDurableObject(stub, async (instance, storage) => {
+      const ai = {
+        async run(): Promise<never> {
+          throw new Error("Real AI must not run in this test.");
+        },
+      };
+      async function chat(body: unknown) {
+        return worker.fetch(
+          new Request(`${origin}/api/chat`, {
+            method: "POST",
+            headers: { origin, cookie, "content-type": "application/json" },
+            body: JSON.stringify(body),
+          }),
+          { ...env, INFERENCE_ENABLED: "true", AI: ai },
+        );
+      }
+      let calls = 0;
+      const provider = vi
+        .spyOn(instance, "conversationProvider")
+        .mockReturnValue({
+          async decide() {
+            calls++;
+            return {
+              response:
+                calls % 2
+                  ? { kind: "tool", request: { tool: "inspect_configuration" } }
+                  : { kind: "ask" },
+            };
+          },
+        });
+      const index = await loadDemoIndex();
+      const reference = index.referenceEmbeddings.find(
+        (entry) => entry.issueClass === "missing_binding",
+      );
+      if (!reference) throw new Error("Missing test reference.");
+      const embed = vi.fn(async () => ({
+        vectors: [reference.vector],
+        promptTokens: 12,
+      }));
+      const candidate = vi
+        .spyOn(instance, "candidateProvider")
+        .mockReturnValue(indexedCandidateProvider({ embed }));
+      try {
+        const evidence = fixtures.find(
+          (fixture) => fixture.id === "binding-reference",
+        )?.input;
+        if (!evidence) throw new Error("Missing fixture.");
+        const body = {
+          id: crypto.randomUUID(),
+          input: evidence,
+          message: "Checking the alias.",
+        };
+        expect((await chat(body)).status).toBe(403);
+        expect(calls).toBe(0);
+        expect(embed).not.toHaveBeenCalled();
+        await storage.storage.put(
+          "inferenceVerifiedUntil",
+          Date.now() + 3600000,
+        );
+        expect(
+          (await chat({ ...body, message: "x".repeat(2001) })).status,
+        ).toBe(400);
+        const response = await chat(body);
+        expect(response.status).toBe(200);
+        const saved = await response.json();
+        expect(await (await chat(body)).json()).toEqual(saved);
+        expect(calls).toBe(2);
+        expect(embed).toHaveBeenCalledTimes(1);
+        const rejected = await chat({ ...body, id: crypto.randomUUID() });
+        expect(rejected.status).toBe(429);
+        expect(Number(rejected.headers.get("retry-after"))).toBeGreaterThan(0);
+        expect((await instance.snapshot()).agentTurns).toHaveLength(1);
+        await instance.reset();
+        expect((await chat({ ...body, id: crypto.randomUUID() })).status).toBe(
+          403,
+        );
+      } finally {
+        provider.mockRestore();
+        candidate.mockRestore();
+      }
+    });
+  });
+
   it("verifies only the cookie-owned challenge, rejects replay, and revokes authorization on reset", async () => {
     const controls = env.DEMO_CONTROLS.getByName("global-demo-controls");
     await runInDurableObject(controls, async (instance) => {
