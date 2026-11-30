@@ -138,7 +138,10 @@ export function inspectConfiguration(
     );
   }
   const environment = selectedEnvironment(input.command);
-  const effective = environment ? result.data.env?.[environment] : result.data;
+  const selected = environment ? result.data.env?.[environment] : result.data;
+  const effective = selected
+    ? { ...selected, assets: selected.assets ?? result.data.assets }
+    : undefined;
   const unsupportedGroups = [
     "hyperdrive",
     "vectorize",

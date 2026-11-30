@@ -41,6 +41,33 @@ describe("configuration evidence", () => {
     ).toEqual(["AI"]);
   });
 
+  it("inherits static assets but not vars into a named environment", () => {
+    const input = evidence({
+      command: "wrangler deploy --env staging",
+      expectedBinding: "ASSETS",
+      configuration:
+        '{"assets":{"binding":"ASSETS","directory":"./public"},"vars":{"SETTING":"value"},"env":{"staging":{}}}',
+    });
+    expect(inspectConfiguration(input).bindings).toEqual(["ASSETS"]);
+    expect(diagnose(input).issueClass).toBe("missing_binding");
+    expect(diagnose(input).disposition).toBe("needs_evidence");
+  });
+
+  it("respects an explicit assets override and does not invent missing environments", () => {
+    const input = evidence({
+      command: "wrangler deploy --env staging",
+      configuration:
+        '{"assets":{"binding":"ASSETS","directory":"./public"},"env":{"staging":{"assets":{"directory":"./staging-public"}}}}',
+    });
+    expect(inspectConfiguration(input).bindings).toEqual([]);
+    const missing = inspectConfiguration({
+      ...input,
+      command: "wrangler deploy --env absent",
+    });
+    expect(missing.environmentExists).toBe(false);
+    expect(missing.bindings).toEqual([]);
+  });
+
   it("rejects malformed configurations and unsupported field shapes", () => {
     expect(() =>
       inspectConfiguration(evidence({ configuration: '{"vars":' })),

@@ -1,12 +1,10 @@
 import { inspectConfiguration } from "./configuration";
+import { documentationSources, lookupGuidance } from "./guidance";
 import type { DiagnosticInput, DiagnosticReport } from "./schema";
 
-const environmentSource =
-  "https://developers.cloudflare.com/workers/wrangler/environments/";
-const bindingSource =
-  "https://developers.cloudflare.com/workers/runtime-apis/bindings/";
-const permissionsSource =
-  "https://developers.cloudflare.com/workers/authorization/workers/";
+const environmentSource = documentationSources.environments;
+const bindingSource = documentationSources.bindings;
+const permissionsSource = documentationSources.permissions;
 
 export function diagnose(input: DiagnosticInput): DiagnosticReport {
   const inspection = inspectConfiguration(input);
@@ -135,7 +133,7 @@ export function diagnose(input: DiagnosticInput): DiagnosticReport {
       );
       report.disposition = "developer_action";
       report.steps.push(
-        `Declare ${input.expectedBinding} explicitly in ${location}; bindings are not inherited from the top level.`,
+        `Check the intended declaration of ${input.expectedBinding} in ${location}, including binding-specific inheritance or override rules.`,
       );
     } else {
       report.issueClass = "missing_binding";
@@ -162,6 +160,16 @@ export function diagnose(input: DiagnosticInput): DiagnosticReport {
     report.questions.push(
       "Supply the exact first deployment error and Wrangler version. This tool only covers bindings, environment mismatches, and deployment permissions.",
     );
+  }
+  if (report.issueClass !== "unsupported") {
+    const guidance = lookupGuidance(report.issueClass);
+    report.observations.push({
+      tool: "lookup_guidance",
+      findings: guidance.checks.map(
+        (check) => `Guidance, not observed evidence: ${check}`,
+      ),
+    });
+    report.sources = [...new Set([...report.sources, ...guidance.sources])];
   }
   if (!input.command) report.disposition = "needs_evidence";
   if (

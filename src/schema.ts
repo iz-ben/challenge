@@ -41,7 +41,8 @@ export interface ToolObservation {
   tool:
     | "inspect_configuration"
     | "compare_bindings"
-    | "inspect_permission_error";
+    | "inspect_permission_error"
+    | "lookup_guidance";
   findings: string[];
 }
 
