@@ -154,7 +154,7 @@ Each phase depends on the applicable earlier phases. Owner labels distinguish im
 ### Phase G: deployment and Cloudflare configuration
 
 65. [ ] **Implementation:** Create `.github/workflows/ci.yml` for pull requests and pushes to `main`: `contents: read`, commit-SHA-pinned actions, a pinned Node version, `npm ci`, type checking, linting, tests, evaluation-data validation, and build.
-66. [ ] **User:** Enable GitHub Actions and configure the `production` environment with `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` secrets. Restrict it to `main`, without required deployment reviewers so successful main pushes deploy automatically. Protect `main` with required CI checks before merging.
+66. [ ] **User:** Enable GitHub Actions and configure the `production` environment with `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` secrets. Restrict it to `main`; deployment is explicitly initiated through **Actions > Deploy production > Run workflow**. Protect `main` with required CI checks before merging.
 67. [ ] **Implementation:** Do not expose deployment credentials to pull-request jobs or use privileged workflows on untrusted contributions. Keep paid real-model evaluation separately approved.
 68. [ ] **Implementation:** Run a local build and Wrangler deployment dry run. A dry run checks packaging, not live permissions or model access.
 69. [ ] **Implementation/User:** First deploy with inference disabled using temporary Workers product-level Admin access. This creates the Worker, its bindings, and SQLite Durable Object namespace. Then create the per-Worker Editor deployment token, replace the CI credential, and revoke the bootstrap token.
@@ -167,13 +167,13 @@ Each phase depends on the applicable earlier phases. Owner labels distinguish im
 76. [ ] **Implementation:** Verify public endpoints reject invalid input and unauthorized requests without inference. Verify provider/limit failures produce visible errors, not success-shaped fallbacks.
 77. [ ] **Implementation:** Record the deployed version, commit, URL, and release date. Configure a cheap health endpoint that does not invoke AI.
 
-### CI/CD gate: automatic main-branch updates
+### CI/CD gate: manually triggered production updates
 
-1. [ ] **Implementation:** Add a production deploy job to the same workflow, dependent on successful CI and gated to `push` events on `refs/heads/main`. Deploy the tested commit with the pinned Wrangler CLI or official action; never deploy pull requests.
+1. [ ] **Implementation:** Create `.github/workflows/deploy.yml`, named **Deploy production**, with only a `workflow_dispatch` trigger and a `refs/heads/main` branch guard. Rerun the CI checks and build for the selected commit before deploying it with the pinned Wrangler CLI or official action; never deploy on pushes or pull requests.
 2. [ ] **Implementation:** Serialize production releases with a shared deployment concurrency group and `cancel-in-progress: false`. Skip superseded commits before deployment so older runs cannot overwrite newer releases.
 3. [ ] **Implementation:** Give only the production job access to the per-Worker Editor token through the `production` environment. Do not store bootstrap Admin or Turnstile secrets in the normal workflow, and do not enable duplicate deployment through Workers Builds.
 4. [ ] **Implementation:** After deployment, check the HTTPS health endpoint and expected commit/version without invoking AI. Publish the URL and revision in the Actions summary; fail the job visibly if deployment or smoke checks fail.
-5. [ ] **Implementation/User:** Verify a failed check prevents deployment, a pull request receives no production credentials, and a successful commit pushed to `main` updates the live revision automatically. Keep real-model evaluations separately approved and document rollback for a failed release.
+5. [ ] **Implementation/User:** Verify pushes and pull requests run CI without deploying, failed checks and non-main dispatches prevent deployment, and **Run workflow** on `main` updates the live revision only after checks pass. Keep real-model evaluations separately approved and document rollback for a failed release.
 
 ### Observability gate: before live status
 
