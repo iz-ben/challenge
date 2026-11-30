@@ -1,0 +1,79 @@
+name: Deploy production
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Require a main dispatch
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Production deployment must be dispatched from main."
+          exit 1
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run check
+      - name: Verify generated bindings are current
+        run: npm run types && git diff --exit-code -- worker-configuration.d.ts
+
+  deploy:
+    needs: check
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: production
+      url: ${{ vars.DEMO_URL }}
+    concurrency:
+      group: workers-triage-production
+      cancel-in-progress: false
+    env:
+      DEMO_URL: ${{ vars.DEMO_URL }}
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Validate release and skip superseded commits
+        id: release
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: npm run release:preflight
+      - name: Deploy the reviewed commit with inference disabled
+        if: steps.release.outputs.current == 'true'
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          : "${CLOUDFLARE_ACCOUNT_ID:?Configure the production account ID secret.}"
+          : "${CLOUDFLARE_API_TOKEN:?Configure the production Worker Editor token secret.}"
+          npm run deploy -- --var "REVISION:$GITHUB_SHA" "INFERENCE_ENABLED:false" \
+            --tag "$GITHUB_SHA" --message "GitHub Actions run $GITHUB_RUN_ID"
+      - name: Check HTTPS health and publish release receipt
+        if: steps.release.outputs.current == 'true'
+        run: npm run release:smoke
+      - name: Report release failure
+        if: failure()
+        run: |
+          echo "::error::Production release failed. Do not assume deployment was reversed; inspect the deploy logs and doc/DEPLOYMENT.md before retrying or rolling back."
+          printf '\n**Release failed.** Deployment may already have changed production. Inspect the deploy logs and follow `doc/DEPLOYMENT.md`; there is no automatic rollback.\n' >> "$GITHUB_STEP_SUMMARY"

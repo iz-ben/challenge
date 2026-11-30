@@ -147,3 +147,9 @@ anonymous_turnstile
 ```text
 next
 ```
+
+## 22. Manual production deployment after chat UI merge
+
+```text
+next
+```

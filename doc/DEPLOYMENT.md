@@ -1,0 +1,73 @@
+# Manual production releases
+
+The workflow is implemented, **not yet exercised against GitHub/Cloudflare**. No deployment has been attempted. It deploys the current `main` commit with inference explicitly disabled; it cannot enable the agent. Account setup, genuine widget/model checks, and release browser/observability gates remain separate work.
+
+## One-time setup
+
+Configure these controls **before the first dispatch**; declaring `environment: production` in YAML does not create its protection rules.
+
+| Location | Required configuration |
+| --- | --- |
+| GitHub Actions | Enable Actions. Protect `main` with required CI. Review changes to release scripts/workflows as privileged code. |
+| GitHub environment `production` | Allow only `main`. Require reviewer approval and disable administrator bypass where available. If the repository/plan cannot enforce these controls, do not add the deployment token or release until an equivalent protected path is agreed. |
+| Environment secret `CLOUDFLARE_ACCOUNT_ID` | Selected demo account ID; supplied explicitly to avoid account discovery. |
+| Environment secret `CLOUDFLARE_API_TOKEN` | Existing-Worker **Editor**, scoped only to `workers-triage`, with short expiry. Not a REST AI token, bootstrap Admin token, or Turnstile secret. |
+| Environment variable `DEMO_URL` | Exact root URL `https://workers-triage.<account-subdomain>.workers.dev`, with no path, query, credentials, or port. Obtain the account's Workers subdomain from the dashboard. Custom domains are outside this release workflow. |
+| Cloudflare | Enable Workers/Workers AI on the selected account. Disable Workers Builds or any other automatic Git deployment for this Worker. Verify billing/plan expectations before creating resources. |
+
+Never put credentials into repository variables, commands, source, chat, logs, or PRs. In Actions, account/token secrets are passed only to the deploy step, after checks, environment approval, and a fresh-main check. Other steps receive no Cloudflare credentials. `npm ci` and scripts still execute trusted reviewed code; scoped tokens are not a sandbox against malicious main-branch code.
+
+## First creation and credential transition
+
+Per-Worker tokens cannot target a nonexistent Worker. Bootstrap separately from normal CI using short-lived Workers **product-level Admin** access limited to the selected demo account, or have the account owner create it. Never store bootstrap Admin in the normal deployment environment.
+
+1. Use a reviewed `main` checkout with credential-free checks passing. Load bootstrap `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` securely into the local environment without printing them or placing values in shell arguments/history.
+2. Keep `INFERENCE_ENABLED` false and use the exact revision:
+
+   ```sh
+   REVISION="$(git rev-parse HEAD)"
+   npm run deploy -- --var "REVISION:$REVISION" "INFERENCE_ENABLED:false" \
+     --tag "$REVISION" --message "Reviewed disabled-inference bootstrap"
+   ```
+
+3. This creates/updates `workers-triage`, assets, the AI binding, and the `v1`/`v2` SQLite Durable Object classes. Confirm the real `workers.dev` URL and health metadata in the dashboard. A successful dry run is not proof of account permissions or binding functionality.
+4. Create the individual-Worker Editor token, add it to the protected GitHub environment, and verify a normal manual update succeeds with it. Investigate denied ancillary operations rather than silently granting legacy Workers Scripts/account/zone access. Revoke bootstrap access after the scoped update is proven.
+
+Turnstile configuration is not required for this disabled-inference release. Later, create a Managed widget restricted to the exact hostname, set the public sitekey/hostname in Wrangler, and supply `TURNSTILE_SECRET_KEY` interactively/dashboard-side. Ordinary deploys retain secrets but replace ordinary variables from source/CLI; do not rely on a dashboard-only inference flag. No widget or AI smoke runs in ordinary CI.
+
+## Normal release
+
+Merge the reviewed PR, then use **Actions > Deploy production > Run workflow > Branch: main**. There is no push, PR, schedule, arbitrary-SHA input, or automatic release trigger.
+
+The credential-free job checks out the selected immutable commit and runs `npm ci`, Chromium installation, all checks/build, and generated-binding verification. Failed checks and non-main dispatches prevent deployment. The production job waits for environment approval and shares the fixed `workers-triage-production` concurrency group; it never automatically cancels an active release. GitHub may replace a pending run with a newer pending run; do not assume queue order.
+
+After dependency installation and approval, preflight validates the fixed URL/configuration and fetches `main` from GitHub with a read-only token. If main no longer equals the dispatched SHA, the job records **Skipped superseded release** and does not deploy. Explicitly dispatch the new main after review. API/metadata errors fail closed. There is an unavoidable small race if main changes after that check; the shared lock prevents a newer workflow release from deploying concurrently and then being overwritten by an older one. Do not deploy from another workflow/dashboard/CLI concurrently.
+
+Wrangler is lockfile-pinned. Deployment tags the version with the full commit SHA and sets runtime `REVISION` to that SHA, overriding `INFERENCE_ENABLED:false` even if someone changes its dashboard value. The preflight also refuses a source configuration with inference enabled. This intentionally disabled-only release path must be reviewed/changed in a later enablement milestone, not bypassed with a workflow input.
+
+The final step makes only credential-free `GET /api/health` requests over HTTPS, refuses redirects, bounds time/body/retries, and checks exact revision, `status: ok`, deterministic mode, and `inferenceEnabled: false`. Stale revisions and HTTP failures get up to eight propagation attempts; invalid metadata, enabled inference, malformed bodies, and transport failures fail visibly. The Actions summary records URL, revision/version tag, and UTC check time. Preserve the Wrangler version ID in deploy logs alongside that receipt.
+
+This cheap health check does **not** prove assets, model access, Turnstile, persistence/migrations, isolation, or browser behavior. Complete controlled genuine checks from the [plan](plan.md) before calling the demo live or enabling anonymous inference.
+
+## Failure, rollback, and kill switch
+
+A failed job does not mean production was unchanged. Inspect the deploy logs first: Wrangler may have published successfully before the health step failed. Never blindly replay a release, auto-roll back, delete state, regenerate migrations, or enable inference to make health pass.
+
+Record the last known-good **Worker version UUID**, its source commit/tag, and current bindings before each release. For an approved incident response, stop/hold other release dispatches and wait for any active deployment to finish before manual changes. Inspect Cloudflare deployment/usage/log metadata without pasting secrets or customer evidence.
+
+For code rollback only, inspect available versions and select an explicit compatible UUID:
+
+```sh
+npx wrangler deployments list --env=''
+npx wrangler versions list --env=''
+npx wrangler rollback <KNOWN_GOOD_VERSION_UUID> --env='' \
+  --message "Approved rollback after failed release"
+```
+
+These are real, credentialed production commands, **not** part of local review. Use the same scoped Editor access securely; the rollback command asks for confirmation. Do not substitute a Git commit SHA for the version UUID. After rollback, verify health against the **old version's commit** and disabled flag, refresh browser assets, and record the rollback/version in the incident notes. The failed run's expected-SHA smoke is supposed to fail against an older version.
+
+Rollback changes deployed code/version configuration, **not stored Durable Object data or connected resources**. Cloudflare may prohibit rollback across Durable Object class lifecycle migrations; this project has `v1` session and `v2` controls classes. Even when allowed, older code must understand current session/receipt/budget schemas and assets. Do not assume a rollback reverses a migration or daily reservations. If compatibility is uncertain or rollback is prohibited, use a reviewed forward fix retaining both classes/state; do not delete namespaces or the global budget actor.
+
+Inference is already disabled in this release path. If a later approved release enables it, the emergency action must make the effective flag false and verify health; a dashboard edit can be overwritten by the next source deployment. A known-good disabled version or reviewed false-flag forward fix is preferable to an unverified dashboard-only change. Cancellation/reset cannot guarantee that already-started model billing stops.
+
+References: [GitHub deployment controls](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/control-deployments), [Wrangler commands](https://developers.cloudflare.com/workers/wrangler/commands/workers/), [Cloudflare rollback limits](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/), [least-privilege plan](plan.md#4-least-privilege-credentials-and-account-changes).

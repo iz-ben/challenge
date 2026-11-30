@@ -2,9 +2,22 @@
 
 Run commands from the repository root; code and artifact paths below are relative to it. See the [delivery plan](plan.md) for account setup.
 
-The current milestone is **Gated chat UI review** below. Earlier milestone instructions remain for reproducibility.
+The current milestone is **Manual production deployment review** below. Earlier milestone instructions remain for reproducibility.
 
-Gemma is selected for a curated synthetic demo, with no customer usage expected. Six known REST agent flows passed. Turnstile, budgets, and gated widget/chat UI are implemented; real-widget/deployed checks and deployment remain unfinished. Historical research failures are preserved.
+Gemma is selected for a curated synthetic demo, with no customer usage expected. Six known REST agent flows passed. Turnstile, budgets, gated widget/chat UI, and manual release workflow are implemented; real-widget/deployed checks and deployment remain unfinished. Historical research failures are preserved.
+
+## Manual production deployment review
+
+1. Compare `feat/manual-production-deploy` against merged `main`. Inspect `.github/workflows/deploy.yml`, `scripts/release.ts`, `tests/release.test.ts`, and the [runbook](DEPLOYMENT.md). No model policy/index/evaluation, migration, Wrangler defaults, or public inference behavior should change.
+2. Run `npm run check` and `npm run types`; declarations must remain unchanged. The focused command is `npm test -- tests/release.test.ts`. Existing Chromium setup/port requirements still apply. These are credential-free scripted checks, not a workflow run, deployment, or real HTTPS evidence.
+3. Verify `Deploy production` has only `workflow_dispatch`, no arbitrary revision/URL/enable-inference inputs, an explicit non-main failure, and a main guard on the production job. Checkout/setup-node actions are SHA-pinned, Node comes from `.nvmrc`, and Wrangler comes from `npm ci`. Both jobs check out the dispatched immutable SHA. Failed checks must block the production job.
+4. Inspect the credential boundary: only the production environment's deploy step gets Cloudflare account/token secrets. Checks/PRs must not receive them. The GitHub token is `contents: read`; no write/OIDC/PR-triggered privileged workflow is introduced. Secrets do not appear in command arguments. Environment protections are dashboard configuration, not guaranteed by YAML: do not add the token until main-only deployment/reviewer rules are configured.
+5. Trace serialization/staleness: the fixed group covers deployment through smoke, `cancel-in-progress` is false, and preflight checks current main after approval/dependency installation. A changed SHA records a clear skip and gates off deploy/smoke; GitHub API failure or invalid metadata fails closed. Review the documented small main-update race, pending-run replacement, and prohibition on simultaneous manual/dashboard releases.
+6. Trace `releaseTarget` and smoke tests: only the fixed Worker's root `workers.dev` HTTPS URL is accepted. Redirects, credentials, paths, query strings, oversized/malformed data, and wrong/enabled-inference metadata fail. Healthy old revisions and HTTP failures have bounded propagation retries; only GET health is requested, without cookies, authorization, Turnstile, or AI. All scripted network tests must remain offline.
+7. Review the real deploy command without executing it: full-SHA revision/tag, logged run ID, explicit false inference override, and source-config false-flag preflight. It deliberately cannot enable inference. Ordinary deploys preserve secret bindings but replace non-secret vars; no customer credential, bootstrap token, or Turnstile secret belongs in this workflow.
+8. Read setup/failure/rollback guidance: separate first-create Admin access from per-Worker Editor updates, explicitly select a version UUID rather than SHA, inspect compatibility first, and never assume rollback undoes stored-state or class migrations. A failed smoke can follow a successful deployment. Receipt distinguishes tested revision/tag from Wrangler's version UUID.
+9. After this PR merges and setup is approved, exercise GitHub controls deliberately: a non-main dispatch fails before deployment; a stale run skips after main advances; main waits for production approval; normal main dispatch deploys only after checks pass. Confirm pushes/PRs do not deploy, no competing Workers Builds integration exists, the Editor token is sufficient, and the real health revision equals the dispatched SHA. These hosted checks remain pending, not simulated successes.
+10. Do not deploy or enable inference merely to review this PR. User setup and approved disabled-inference release are next. Then complete controlled real-widget/AI-binding/browser and usage/log/notification checks from the plan before public enablement; keep existing failed measurements intact.
 
 ## Gated chat UI review
 

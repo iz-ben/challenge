@@ -2,7 +2,7 @@
 
 Repository overview: [README](../README.md). Detailed checks: [manual review](MANUAL_REVIEW.md).
 
-Status: Gemma is selected for a curated synthetic demo; no customer usage is expected. Candidate integration, bounded Llama execution, six real REST walkthroughs, memory, CI, comparisons, Turnstile verification, global reservations, and gated widget/chat UI/HTTP are implemented. Broad research gates remain unmet. Manual deployment workflow, account/widget setup, and real-widget/deployed-binding/browser checks remain pending.
+Status: Gemma is selected for a curated synthetic demo; no customer usage is expected. Candidate integration, bounded Llama execution, six real REST walkthroughs, memory, CI, comparisons, Turnstile verification, global reservations, gated widget/chat UI/HTTP, and manual deployment workflow are implemented. Broad research gates remain unmet. GitHub protection/account/widget setup, actual workflow/deployment exercise, and real-widget/deployed-binding/browser checks remain pending. See the [release runbook](DEPLOYMENT.md).
 
 Demo acceptance is based on the [working scenarios](DEMO_SCENARIOS.md), honest abstention, read-only evidence/routing, memory, and bounded cost. This is not a production customer-support release. Recorded benchmark failures and calibration constraints remain unchanged.
 
@@ -174,9 +174,9 @@ Keep the demo fixture-focused, with no customer-data or production-support promi
 ### Phase G: deployment and Cloudflare configuration
 
 65. [x] **Implementation:** Create `.github/workflows/ci.yml` for pull requests and pushes to `main`: `contents: read`, commit-SHA-pinned actions, a pinned Node version, `npm ci`, type checking, linting, tests, evaluation-data validation, and build.
-66. [ ] **User:** Enable GitHub Actions and configure the `production` environment with `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` secrets. Restrict it to `main`; deployment is explicitly initiated through **Actions > Deploy production > Run workflow**. Protect `main` with required CI checks before merging.
-67. [ ] **Implementation:** Do not expose deployment credentials to pull-request jobs or use privileged workflows on untrusted contributions. Keep paid real-model evaluation separately approved.
-68. [ ] **Implementation:** Run a local build and Wrangler deployment dry run. A dry run checks packaging, not live permissions or model access.
+66. [ ] **User:** Enable GitHub Actions and configure the `production` environment with `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` secrets and exact `DEMO_URL` variable. Restrict it to `main` with required approval before storing credentials; deployment is explicitly initiated through **Actions > Deploy production > Run workflow**. Protect `main` with required CI checks before merging.
+67. [x] **Implementation:** Deployment credentials are referenced only in the protected production deploy step. Pull-request/check jobs are credential-free; paid real-model evaluation stays separately approved. Actual environment protections require user setup.
+68. [x] **Implementation:** Local build and Wrangler production dry run pass. A dry run checks packaging, not live permissions or model access.
 69. [ ] **Implementation/User:** First deploy with inference disabled using temporary Workers product-level Admin access. This creates the Worker, its bindings, and SQLite Durable Object namespace. Then create the per-Worker Editor deployment token, replace the CI credential, and revoke the bootstrap token.
 70. [ ] **User:** In the Worker's **Settings**, confirm `workers.dev`, the AI binding, Durable Object binding, expected public variables, and the Turnstile secret. Keep Wrangler as the source of truth for non-secret settings.
 71. [ ] **Implementation/User:** Run an approved, sanitized inference smoke check for both selected models through the deployed AI binding. Verify embedding shape/dimensions and LLM/tool-call handling.
@@ -185,15 +185,15 @@ Keep the demo fixture-focused, with no customer-data or production-support promi
 74. [ ] **Implementation/User:** Enable inference only after Turnstile, ownership checks, inference budgets, and release gates are working.
 75. [ ] **Implementation:** Test the actual HTTPS URL in a browser: every supported fixture, follow-up questions, memory after reload, fresh-session isolation, reset, and escalation summary.
 76. [ ] **Implementation:** Verify public endpoints reject invalid input and unauthorized requests without inference. Verify provider/limit failures produce visible errors, not success-shaped fallbacks.
-77. [ ] **Implementation:** Record the deployed version, commit, URL, and release date. Configure a cheap health endpoint that does not invoke AI.
+77. [ ] **Implementation/User:** Cheap no-AI health and Actions receipt plumbing record commit/tag, URL, UTC check time, with Wrangler version UUID in logs. Preserve the first actual release receipt/version; no deployment has been attempted.
 
 ### CI/CD gate: manually triggered production updates
 
-1. [ ] **Implementation:** Create `.github/workflows/deploy.yml`, named **Deploy production**, with only a `workflow_dispatch` trigger and a `refs/heads/main` branch guard. Rerun the CI checks and build for the selected commit before deploying it with the pinned Wrangler CLI or official action; never deploy on pushes or pull requests.
-2. [ ] **Implementation:** Serialize production releases with a shared deployment concurrency group and `cancel-in-progress: false`. Skip superseded commits before deployment so older runs cannot overwrite newer releases.
-3. [ ] **Implementation:** Give only the production job access to the per-Worker Editor token through the `production` environment. Do not store bootstrap Admin or Turnstile secrets in the normal workflow, and do not enable duplicate deployment through Workers Builds.
-4. [ ] **Implementation:** After deployment, check the HTTPS health endpoint and expected commit/version without invoking AI. Publish the URL and revision in the Actions summary; fail the job visibly if deployment or smoke checks fail.
-5. [ ] **Implementation/User:** Verify pushes and pull requests run CI without deploying, failed checks and non-main dispatches prevent deployment, and **Run workflow** on `main` updates the live revision only after checks pass. Keep real-model evaluations separately approved and document rollback for a failed release.
+1. [x] **Implementation:** Added `.github/workflows/deploy.yml`, named **Deploy production**, with only `workflow_dispatch`, explicit non-main failure, and production `refs/heads/main` guard. Reruns credential-free checks/build/types on the selected SHA; uses pinned actions/Node and lockfile Wrangler.
+2. [x] **Implementation:** Production job uses fixed shared concurrency with `cancel-in-progress: false`. After approval/install, a GitHub main-ref preflight skips stale commits and fails closed on metadata/API errors. The runbook explains the small post-check main-update race and excludes concurrent external deployments.
+3. [x] **Implementation:** Only the production deploy step receives environment-scoped account/Editor secrets. Bootstrap/Turnstile secrets are excluded. User must configure actual protections and disable competing Workers Builds before release.
+4. [x] **Implementation:** Added bounded credential-free HTTPS GET health checks for exact SHA and disabled inference, Actions URL/revision/time receipt, explicit failure notice, and no automatic rollback. Genuine hosted execution remains pending.
+5. [ ] **Implementation/User:** Exercise pushes/PRs, failed checks, non-main dispatch, stale skip, environment approval, scoped-token deployment, and exact live revision on GitHub/Cloudflare. Real-model evaluation stays separately approved. Rollback and migration limits are documented in [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ### Observability gate: before live status
 
@@ -206,7 +206,7 @@ Keep the demo fixture-focused, with no customer-data or production-support promi
 
 78. [ ] **Implementation:** Add README setup/reproduction instructions, architecture, model rationale, least-privilege guidance, example walkthroughs, evaluation results, and known limitations.
 79. [ ] **Implementation/User:** Export the final development transcripts, review/redact secrets, and include the declared excerpt in the submission repository.
-80. [ ] **Implementation:** Document rollback to the previous Worker version, including Durable Object schema compatibility; never assume code rollback reverses stored-state migrations.
+80. [x] **Implementation:** Documented explicit Worker-version rollback, health recheck, failure investigation, inference kill switch, and Durable Object class/data compatibility limits in [DEPLOYMENT.md](DEPLOYMENT.md). No rollback has been executed.
 81. [ ] **User:** Keep a kill switch to disable inference, monitor usage during the review period, and revoke unused bootstrap/evaluation tokens.
 82. [ ] **Implementation/User:** Verify the submitted GitHub URL and live demo are accessible to reviewers. If restricting access, provide an explicit review path rather than an inaccessible link.
 83. [ ] **Implementation:** Commit and push the completed deliverables and ensure the deployed revision matches the submitted source.
