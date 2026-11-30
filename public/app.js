@@ -1,13 +1,40 @@
 const form = document.querySelector("#diagnostic");
 const status = document.querySelector("#status");
 const history = document.querySelector("#history");
+const mode = document.querySelector("#mode");
+const submit = document.querySelector("#run-diagnostic");
+const verificationStatus = document.querySelector("#verification-status");
+const widgetContainer = document.querySelector("#turnstile-widget");
+let initialized = false;
 let sessionReady = false;
+let busy = false;
+let resetting = false;
+let generation = 0;
+let widgetGeneration = 0;
+let modeGeneration = 0;
+let widgetId;
+let scriptLoading;
+let verifiedUntil = 0;
+let verificationTimer;
+let activeRequest;
+let pendingSubmission;
+let state = { turns: [], agentTurns: [] };
+
+class ApiError extends Error {
+  constructor(body, response) {
+    const retry = Number(response.headers.get("retry-after"));
+    super(
+      (body.error || `Request failed (${response.status}).`) +
+        (retry > 0 ? ` Retry in ${retry} seconds.` : ""),
+    );
+    this.status = response.status;
+  }
+}
 
 async function api(path, options = {}) {
   const response = await fetch(path, options);
   const body = await response.json();
-  if (!response.ok)
-    throw new Error(body.error || `Request failed (${response.status}).`);
+  if (!response.ok) throw new ApiError(body, response);
   return body;
 }
 
@@ -16,22 +43,183 @@ function showError(error) {
     error instanceof Error ? error.message : "Unexpected request failure.";
 }
 
-async function ensureSession() {
+function updateControls() {
+  mode.disabled = busy || !initialized;
+  document.querySelector("#verification").hidden = mode.value !== "agent";
+  document.querySelector("#follow-up").hidden = mode.value !== "agent";
+  for (const field of form.querySelectorAll("input, textarea, select"))
+    field.disabled = busy || !initialized;
+  form.elements.namedItem("message").disabled = busy || mode.value !== "agent";
+  submit.disabled =
+    busy ||
+    !initialized ||
+    (mode.value === "agent" && verifiedUntil <= Date.now());
+  submit.textContent =
+    mode.value === "agent" ? "Run agent" : "Inspect evidence";
+  document.querySelector("#verify").disabled = busy;
+  document.querySelector("#delete-session").disabled = resetting;
+  for (const button of document.querySelectorAll("#fixtures button"))
+    button.disabled = busy;
+  form.setAttribute("aria-busy", String(busy));
+  document.querySelector("#mode-notice").textContent =
+    mode.value === "agent"
+      ? "Gemma + Llama agent. Inference consumes a capped demo allowance; classification is only a candidate."
+      : "Deterministic preview. No AI calls or Turnstile verification.";
+}
+
+async function ensureSession(version = generation, signal) {
   if (!sessionReady) {
     await api("/api/session", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: "{}",
+      signal,
     });
+    if (version !== generation) throw new Error("The session was reset.");
     sessionReady = true;
   }
 }
 
-function list(parent, title, entries) {
+function invalidateVerification() {
+  widgetGeneration++;
+  clearTimeout(verificationTimer);
+  verifiedUntil = 0;
+  if (widgetId !== undefined) window.turnstile.remove(widgetId);
+  widgetId = undefined;
+  widgetContainer.replaceChildren();
+  verificationStatus.textContent =
+    "Complete Turnstile before starting inference.";
+  updateControls();
+}
+
+function acceptVerification(until) {
+  if (!Number.isFinite(until) || until <= Date.now())
+    throw new Error("The server returned expired or invalid verification.");
+  verifiedUntil = until;
+  clearTimeout(verificationTimer);
+  verificationTimer = setTimeout(() => {
+    verifiedUntil = 0;
+    verificationStatus.textContent =
+      "Session verification expired. Verify again.";
+    updateControls();
+  }, until - Date.now());
+  verificationStatus.textContent = `Verified until ${new Date(until).toLocaleTimeString()}. Reset revokes access.`;
+  updateControls();
+}
+
+async function loadTurnstile() {
+  scriptLoading ??= new Promise((resolve, reject) => {
+    let script;
+    const timer = setTimeout(() => fail(), 15000);
+    function fail() {
+      clearTimeout(timer);
+      script?.remove();
+      reject(
+        new Error(
+          "Turnstile could not load. Check the connection and verify again.",
+        ),
+      );
+    }
+    function ready() {
+      if (
+        typeof window.turnstile?.render !== "function" ||
+        typeof window.turnstile.ready !== "function"
+      ) {
+        fail();
+        return;
+      }
+      window.turnstile.ready(() => {
+        clearTimeout(timer);
+        resolve();
+      });
+    }
+    if (window.turnstile) {
+      ready();
+      return;
+    }
+    script = document.createElement("script");
+    script.src =
+      "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+    script.async = true;
+    script.addEventListener("error", fail, { once: true });
+    script.addEventListener("load", ready, { once: true });
+    document.head.append(script);
+  }).catch((error) => {
+    scriptLoading = undefined;
+    throw error;
+  });
+  await scriptLoading;
+}
+
+async function verifyToken(token, version, widgetVersion) {
+  if (version !== generation || widgetVersion !== widgetGeneration) return;
+  verificationStatus.textContent = "Checking the challenge on the server...";
+  try {
+    const result = await api("/api/session/verify", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ token }),
+    });
+    if (version !== generation || widgetVersion !== widgetGeneration) return;
+    invalidateVerification();
+    acceptVerification(result.verifiedUntil);
+  } catch (error) {
+    if (version !== generation || widgetVersion !== widgetGeneration) return;
+    invalidateVerification();
+    verificationStatus.textContent =
+      "Verification failed. Request a fresh challenge.";
+    showError(error);
+  }
+}
+
+async function prepareVerification() {
+  invalidateVerification();
+  const version = generation;
+  const widgetVersion = widgetGeneration;
+  verificationStatus.textContent = "Loading session verification...";
+  try {
+    await ensureSession(version);
+    const challenge = await api("/api/session/challenge");
+    if (version !== generation || widgetVersion !== widgetGeneration) return;
+    if (challenge.verifiedUntil > Date.now()) {
+      acceptVerification(challenge.verifiedUntil);
+      return;
+    }
+    await loadTurnstile();
+    if (version !== generation || widgetVersion !== widgetGeneration) return;
+    const failed = () => {
+      if (version !== generation || widgetVersion !== widgetGeneration) return;
+      verifiedUntil = 0;
+      verificationStatus.textContent =
+        "Challenge failed or expired. Verify again.";
+      updateControls();
+      return true;
+    };
+    widgetId = window.turnstile.render(widgetContainer, {
+      sitekey: challenge.siteKey,
+      action: challenge.action,
+      cData: challenge.cData,
+      "response-field": false,
+      callback: (token) => {
+        void verifyToken(token, version, widgetVersion);
+      },
+      "error-callback": failed,
+      "expired-callback": failed,
+      "timeout-callback": failed,
+    });
+    verificationStatus.textContent = "Complete the Turnstile challenge.";
+  } catch (error) {
+    if (version !== generation || widgetVersion !== widgetGeneration) return;
+    verificationStatus.textContent = `Verification is unavailable: ${error.message} No inference was started.`;
+    showError(error);
+  }
+}
+
+function list(parent, title, entries, ordered = false) {
   if (!entries.length) return;
   const heading = document.createElement("h4");
   heading.textContent = title;
-  const items = document.createElement("ul");
+  const items = document.createElement(ordered ? "ol" : "ul");
   for (const entry of entries) {
     const item = document.createElement("li");
     item.textContent = entry;
@@ -40,17 +228,27 @@ function list(parent, title, entries) {
   parent.append(heading, items);
 }
 
-function render(turns) {
+function turns() {
+  return [...state.turns, ...(state.agentTurns ?? [])].sort(
+    (left, right) => Date.parse(left.createdAt) - Date.parse(right.createdAt),
+  );
+}
+
+function render() {
   history.replaceChildren();
-  for (const turn of [...turns].reverse()) {
+  for (const turn of turns()) {
     const report = turn.report;
     const card = document.createElement("article");
+    card.dataset.mode = report.mode;
     const heading = document.createElement("h3");
     heading.textContent = report.title;
     const badge = document.createElement("p");
     badge.className = "badge";
     badge.textContent = `${report.issueClass} / ${report.disposition} / ${report.mode}`;
     card.append(heading, badge);
+    list(card, "Submitted error", [turn.input.error]);
+    if (turn.message)
+      list(card, "Follow-up (unverified user report)", [turn.message]);
     list(card, "Evidence", report.evidence);
     list(card, "Missing evidence", report.questions);
     list(card, "Recommended steps", report.steps);
@@ -62,10 +260,47 @@ function render(turns) {
           `${observation.tool}: ${observation.findings.join(" ")}`,
       ),
     );
+    if (turn.candidate) {
+      const candidate = turn.candidate;
+      list(card, "Classification candidate (not diagnostic authority)", [
+        candidate.status === "classified"
+          ? `${candidate.abstained ? "Gemma abstained" : `Gemma proposed ${candidate.issueClass}`}. Cosine ${candidate.topSimilarity.toFixed(4)}; margin ${candidate.classMargin.toFixed(4)}. Scores are not probabilities.`
+          : "Classifier unavailable in this legacy turn.",
+      ]);
+      if (candidate.status === "classified")
+        list(card, "Candidate provenance", [
+          `Index: ${candidate.indexGeneratedAt}; corpus ${candidate.corpusHash}.`,
+          ...candidate.matches.map(
+            (match) =>
+              `${match.id}: ${match.issueClass}, cosine ${match.similarity.toFixed(4)}`,
+          ),
+        ]);
+      list(
+        card,
+        "Read-only tool sequence",
+        turn.trace.map(
+          (entry) =>
+            `${entry.request.tool} / ${entry.result.provenance} / ${entry.durationMs} ms`,
+        ),
+        true,
+      );
+      list(card, "Recorded model usage", [
+        `${turn.modelRequests} Llama decisions; input ${turn.usage.promptTokens ?? "unknown"}, output ${turn.usage.completionTokens ?? "unknown"} tokens.`,
+        `Gemma input ${candidate.status === "classified" ? (candidate.promptTokens ?? "unknown") : "unknown"} tokens. Reservations are separate from actual usage.`,
+      ]);
+    }
     const sources = document.createElement("p");
     for (const source of report.sources) {
+      const url = new URL(source);
+      if (
+        url.protocol !== "https:" ||
+        url.hostname !== "developers.cloudflare.com"
+      )
+        throw new Error(
+          "A result contained an invalid official-reference URL.",
+        );
       const link = document.createElement("a");
-      link.href = source;
+      link.href = url.href;
       link.textContent = "Official reference";
       link.target = "_blank";
       link.rel = "noopener noreferrer";
@@ -86,75 +321,200 @@ function render(turns) {
           showError(error);
         }
       });
-      card.append(summary, copy);
+      const download = document.createElement("button");
+      download.type = "button";
+      download.className = "secondary";
+      download.textContent = "Download escalation summary";
+      download.addEventListener("click", () => {
+        const url = URL.createObjectURL(
+          new Blob([report.escalationSummary], { type: "text/plain" }),
+        );
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "workers-triage-summary.txt";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      });
+      card.append(summary, copy, download);
     }
     history.append(card);
   }
 }
 
-async function refresh() {
-  const state = await api("/api/session");
-  render(state.turns);
+function fillEvidence(input, message = "") {
+  for (const [name, value] of Object.entries({ ...input, message })) {
+    const field = form.elements.namedItem(name);
+    if (field) field.value = value;
+  }
+}
+
+async function refresh(version = generation, restore = false) {
+  const result = await api("/api/session");
+  if (version !== generation) return;
+  state = result;
+  render();
+  if (restore) {
+    const latest = turns().at(-1);
+    if (latest) fillEvidence(latest.input, latest.message);
+  }
+}
+
+async function loadFixtures(version = generation) {
+  const selectedMode = mode.value;
+  const fixtures = await api(`/api/fixtures?mode=${selectedMode}`);
+  if (version !== generation || mode.value !== selectedMode) return;
+  const container = document.querySelector("#fixtures");
+  container.replaceChildren();
+  for (const fixture of fixtures) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "secondary";
+    button.textContent = fixture.title;
+    button.addEventListener("click", () => {
+      fillEvidence(fixture.input);
+      status.textContent = `Example loaded; select ${submit.textContent}.`;
+    });
+    container.append(button);
+  }
+  updateControls();
 }
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
-  const button = form.querySelector('button[type="submit"]');
-  button.disabled = true;
-  status.textContent = "Inspecting sanitized evidence...";
+  if (submit.disabled) return;
+  const version = generation;
+  const selectedMode = mode.value;
+  const { message = "", ...input } = Object.fromEntries(new FormData(form));
+  const signature = JSON.stringify({ input, message, mode: selectedMode });
+  if (pendingSubmission?.signature !== signature)
+    pendingSubmission = { id: crypto.randomUUID(), signature };
+  const id = pendingSubmission.id;
+  const controller = new AbortController();
+  activeRequest = controller;
+  busy = true;
+  updateControls();
+  status.textContent =
+    selectedMode === "agent"
+      ? "Classifying evidence and running bounded read-only checks. Delete session to cancel."
+      : "Inspecting sanitized evidence...";
   try {
-    await ensureSession();
-    const input = Object.fromEntries(new FormData(form));
-    await api("/api/diagnose", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ id: crypto.randomUUID(), input }),
-    });
-    await refresh();
-    status.textContent =
-      "Diagnostic saved. Update the evidence to answer any follow-up questions.";
+    await ensureSession(version, controller.signal);
+    const turn = await api(
+      selectedMode === "agent" ? "/api/chat" : "/api/diagnose",
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          id,
+          input,
+          ...(selectedMode === "agent" ? { message } : {}),
+        }),
+        signal: controller.signal,
+      },
+    );
+    if (version !== generation) return;
+    pendingSubmission = undefined;
+    const key = selectedMode === "agent" ? "agentTurns" : "turns";
+    state[key] = [
+      ...(state[key] ?? []).filter((entry) => entry.id !== turn.id),
+      turn,
+    ];
+    fillEvidence(turn.input, turn.message);
+    render();
+    try {
+      await refresh(version);
+    } catch (error) {
+      throw new Error(
+        `The turn was saved, but history refresh failed: ${error.message}`,
+      );
+    }
+    if (version === generation)
+      status.textContent =
+        selectedMode === "agent"
+          ? "Turn saved. Update evidence and add a follow-up for the next check."
+          : "Diagnostic saved. Update evidence and inspect again.";
   } catch (error) {
+    if (version !== generation) return;
+    if (error instanceof ApiError) {
+      pendingSubmission = undefined;
+      if (error.status === 401) sessionReady = false;
+      if (error.status === 401 || error.status === 403)
+        invalidateVerification();
+    }
     showError(error);
   } finally {
-    button.disabled = false;
+    if (activeRequest === controller) activeRequest = undefined;
+    if (version === generation) {
+      busy = false;
+      updateControls();
+    }
   }
 });
 
-document.querySelector("#reset").addEventListener("click", async () => {
+document
+  .querySelector("#delete-session")
+  .addEventListener("click", async () => {
+    if (resetting) return;
+    resetting = true;
+    generation++;
+    activeRequest?.abort();
+    busy = true;
+    invalidateVerification();
+    pendingSubmission = undefined;
+    status.textContent = "Deleting session...";
+    try {
+      if (sessionReady) await api("/api/session", { method: "DELETE" });
+      sessionReady = false;
+      state = { turns: [], agentTurns: [] };
+      history.replaceChildren();
+      form.reset();
+      status.textContent =
+        "Session deleted. Load an example; agent mode requires fresh verification.";
+    } catch (error) {
+      showError(error);
+    } finally {
+      resetting = false;
+      busy = false;
+      updateControls();
+    }
+  });
+
+mode.addEventListener("change", async () => {
+  const modeVersion = ++modeGeneration;
+  const version = generation;
+  invalidateVerification();
+  updateControls();
   try {
-    if (sessionReady) await api("/api/session", { method: "DELETE" });
-    sessionReady = false;
-    history.replaceChildren();
-    status.textContent = "Session deleted.";
+    await loadFixtures();
+    if (modeVersion !== modeGeneration || version !== generation) return;
+    if (mode.value === "agent") await prepareVerification();
   } catch (error) {
     showError(error);
   }
+});
+document.querySelector("#verify").addEventListener("click", () => {
+  void prepareVerification();
 });
 
 async function initialize() {
   try {
-    const fixtures = await api("/api/fixtures");
-    for (const fixture of fixtures) {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "secondary";
-      button.textContent = fixture.title;
-      button.addEventListener("click", () => {
-        for (const [name, value] of Object.entries(fixture.input)) {
-          const field = form.elements.namedItem(name);
-          if (field) field.value = value;
-        }
-        status.textContent = "Example loaded; select Inspect evidence.";
-      });
-      document.querySelector("#fixtures").append(button);
+    const health = await api("/api/health");
+    mode.querySelector('[value="agent"]').disabled = !health.inferenceEnabled;
+    try {
+      await refresh(generation, true);
+      sessionReady = true;
+      if (health.inferenceEnabled && turns().at(-1)?.report.mode === "agent")
+        mode.value = "agent";
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.status !== 401) throw error;
     }
-    const response = await fetch("/api/session");
-    if (response.status === 401) return;
-    const body = await response.json();
-    if (!response.ok)
-      throw new Error(body.error || "Could not restore the session.");
-    sessionReady = true;
-    render(body.turns);
+    await loadFixtures();
+    initialized = true;
+    updateControls();
+    if (!health.inferenceEnabled)
+      status.textContent =
+        "Live inference is disabled. Preview does not call AI.";
+    else if (mode.value === "agent") await prepareVerification();
   } catch (error) {
     showError(error);
   }

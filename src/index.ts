@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { agentSubmissionSchema } from "./agent-schema";
+import { demoScenarios } from "./demo-scenarios";
 import { InputError } from "./errors";
 import { fixtures } from "./fixtures";
 import { sanitizeDiagnosticInput } from "./privacy";
@@ -19,6 +21,14 @@ const submissionSchema = z
 const verificationSubmissionSchema = z
   .object({ token: z.string().min(1).max(2048) })
   .strict();
+type RuntimeEnv = Omit<Env, "INFERENCE_ENABLED" | "AI"> & {
+  INFERENCE_ENABLED: string;
+  AI?: Pick<Ai, "run">;
+};
+
+function inferenceAvailable(env: RuntimeEnv): boolean {
+  return env.INFERENCE_ENABLED === "true" && Boolean(env.AI);
+}
 
 function sessionId(request: Request): string | undefined {
   const cookie = request.headers
@@ -72,7 +82,7 @@ async function readBody(request: Request): Promise<unknown> {
 
 async function route(
   request: Request,
-  env: Env,
+  env: RuntimeEnv,
   requestId: string,
 ): Promise<Response> {
   const url = new URL(request.url);
@@ -80,16 +90,20 @@ async function route(
   if (url.pathname === "/api/health" && request.method === "GET") {
     return json({
       status: "ok",
-      mode: "deterministic-foundation",
-      inferenceEnabled: false,
+      mode: inferenceAvailable(env) ? "agent-demo" : "deterministic-foundation",
+      inferenceEnabled: inferenceAvailable(env),
       revision: env.REVISION,
     });
   }
   if (url.pathname === "/api/fixtures" && request.method === "GET") {
+    const mode = url.searchParams.get("mode") ?? "deterministic";
+    if (mode !== "agent" && mode !== "deterministic")
+      throw new InputError("Choose deterministic or agent fixtures.");
     return json(
-      fixtures
-        .filter((fixture) => fixture.split === "reference")
-        .map(({ id, title, input }) => ({ id, title, input })),
+      (mode === "agent"
+        ? demoScenarios
+        : fixtures.filter((fixture) => fixture.split === "reference")
+      ).map(({ id, title, input }) => ({ id, title, input })),
     );
   }
   if (!["GET", "POST", "DELETE"].includes(request.method)) {
@@ -168,13 +182,53 @@ async function route(
     });
   }
   if (url.pathname === "/api/chat" && request.method === "POST") {
-    return json(
-      {
-        error:
-          "Live chat is disabled until the hosted demo controls, chat UI, and deployed walkthroughs are ready. Use the explicitly labeled deterministic diagnostic preview.",
-      },
-      503,
+    if (!inferenceAvailable(env))
+      return json(
+        {
+          error:
+            "Live inference is disabled. Use the explicitly labeled deterministic preview.",
+        },
+        503,
+      );
+    const body = agentSubmissionSchema.safeParse(await readBody(request));
+    if (!body.success)
+      throw new InputError(
+        "Supply a request UUID, valid diagnostic fields, and a follow-up of at most 2,000 characters.",
+      );
+    if (new TextEncoder().encode(JSON.stringify(body.data)).byteLength > 32768)
+      throw new InputError(
+        "Submitted agent evidence and follow-up exceed 32 KiB.",
+      );
+    const result = await session.chat(
+      body.data.input,
+      body.data.id,
+      body.data.message,
     );
+    if ("error" in result) {
+      console.warn({
+        event: "chat_rejected",
+        requestId,
+        turnId: body.data.id,
+        revision: env.REVISION,
+        status: result.status ?? 400,
+      });
+      return json(
+        { error: result.error },
+        result.status ?? 400,
+        result.retryAfterSeconds
+          ? { "retry-after": String(result.retryAfterSeconds) }
+          : {},
+      );
+    }
+    console.log({
+      event: "chat_completed",
+      requestId,
+      turnId: result.turn.id,
+      revision: env.REVISION,
+      issueClass: result.turn.report.issueClass,
+      disposition: result.turn.report.disposition,
+    });
+    return json(result.turn);
   }
   if (url.pathname === "/api/diagnose" && request.method === "POST") {
     const body = submissionSchema.safeParse(await readBody(request));
@@ -210,7 +264,7 @@ async function route(
 }
 
 export default {
-  async fetch(request, env): Promise<Response> {
+  async fetch(request: Request, env: RuntimeEnv): Promise<Response> {
     const requestId = crypto.randomUUID();
     const startedAt = Date.now();
     let response: Response;
