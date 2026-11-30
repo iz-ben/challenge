@@ -1,8 +1,29 @@
-# Classification milestone manual review
+# Workers Triage manual review
 
-For the following milestone, use the **Bounded agent-loop review** section below. Classification instructions remain here for reproducibility.
+Run commands from the repository root; code and artifact paths below are relative to it. See the [delivery plan](plan.md) for account setup.
 
-This PR adds an offline classification pipeline, not a working LLM agent. No real model metrics or live deployment are claimed. Review against `main` before merging; do not deploy this preview publicly yet.
+The current milestone is **Fresh classifier-comparison review** below. Earlier milestone instructions remain for reproducibility.
+
+Gemma is selected for a curated synthetic demo, with no customer usage expected. Start with [working scenarios](DEMO_SCENARIOS.md). Historical broad research gates remain unmet; their failures are preserved, not a reason to postpone documenting the demo. Live AI integration and deployment are still unclaimed.
+
+## Fresh classifier-comparison review
+
+1. Compare `feat/classifier-comparison` against merged `main`. Run `nvm use`, `npm ci`, and `npm run check`; run `npm run types` and confirm no generated binding drift. Focused tests: `npm test -- tests/model-comparison.test.ts tests/embeddings.test.ts tests/embedding-index.test.ts tests/agent.test.ts`. Oracle vectors/scripted outputs are orchestration checks, not real accuracy evidence.
+2. Review every `src/comparison-corpus.ts` label against its evidence and sources. There are six cases per supported class plus six negatives. The original 42 reference/tuning cases must be unchanged; the old 12 exposed evaluation cases must be absent from fresh scoring. Audit semantic near-duplicates across both corpora; duplicate-rendering checks cannot prove independence. Missing aliases at both levels differ from top-level-only aliases in a named environment.
+3. Inspect `src/comparison-protocol.ts`, `src/comparison-providers.ts`, and `src/model-comparison.ts`. Prompts/ontology, dataset hash, JSON schema, bounds, batch size, and gates freeze before evaluation. The CLI persists a manifest before its first call; every model's preparation precedes fresh inference. Payloads contain parsed-fact evidence and neutral `case_0`/indexes, never scenario IDs, labels, dispositions, or expected evidence.
+4. Trace the distinct strategies: Gemma uses existing strict tuning-only calibration and cannot evaluate with an explanatory partial policy. Clef uses typed choices/probabilities; Llama uses strict indexed JSON. Direct models receive no labeled training examples and fit no confidence threshold. Their failed tuning gate still permits explicitly research-only scoring, but always blocks eligibility. Review unique/count/index restoration, all probability keys, finite values/sum/maximal choice, exact-tie abstention, malformed-output failures, and unknown usage.
+5. Inspect `src/workers-ai-rest.ts` and `src/workers-ai-json.ts`. Only the fixed three models and Cloudflare REST host are allowed. Each call has a 60-second timeout and no automatic retries; credentials/provider bodies must not enter artifacts or errors. Inputs are bounded at 8,192 bytes each; the entire direct-model request is capped at 12,000 bytes. No silent state truncation is permitted. JSON strings and Cloudflare JSON-mode objects share a 4,096-byte output bound and then undergo the caller's strict schema validation.
+6. Review `evaluations/classifier-comparison-v1.json` and its separate `-llama.json` completion. Dataset/protocol hashes must match both files and current source. The initial Llama attempt failed during tuning and has **no** accuracy result; the completion reused identical prompts/data and records `json_object` responses. Gemma/Clef initial results were not rerun or replaced. No artifact from the older embedding evaluation should be overwritten.
+7. Inspect individual mistakes as well as aggregate scores. Gemma: 4/18 supported correct, zero unsafe, 20 abstentions. Clef: 17/18 correct, four unsafe (including local EACCES, runtime R2, and the injection fixture), three abstentions. Llama: 17/18 correct, one wrong supported class (`cmp-12`), six abstentions. Clef/Llama also fail tuning safety. The original broad benchmark requires at least 17/18 correct, zero unsafe, and tuning safety. Demo selection does not alter those gates or claim they passed.
+8. Check per-request timing and token records. Evaluation is six requests of four cases per model; Gemma preparation is three requests for 42 cases, while direct-model tuning is six requests for 21. Compare evaluation-only request latency, not mixed preparation batches or per-case latency. Unknown usage remains `null`, especially for the initial contract failure. Price estimates exclude free quotas and that unknown attempt.
+9. Test the missing-credential CLI boundary without paid calls:
+
+   ```sh
+   env -u CLOUDFLARE_ACCOUNT_ID -u CLOUDFLARE_AI_TOKEN npm run models:compare
+   ```
+
+   It must exit nonzero before writing any manifest/result. For an approved billable reproduction, use the separate AI token and run `npm run models:compare`; `-- --llama-only` writes separate files rather than replacing the original comparison. A reproduction does not make already-exposed cases fresh. Any prompt/model/policy change informed by them requires another version/protocol and held-out cases.
+10. Run the local UI fixtures, reload, and delete the session. Confirm deterministic behavior, same-origin/session protections, and `/api/chat` 503 remain unchanged. The shared JSON decoder's native-object case must work without permitting arbitrary tool actions. No classifier is wired into the live agent, no production flag/credentials/workflow changes occur, and Cloudflare-support routing stays unavailable.
 
 ## Credential-free review
 

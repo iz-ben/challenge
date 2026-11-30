@@ -99,3 +99,27 @@ next. No safe calibration policy covers every supported class without incorrect/
 ```text
 refresh the bash environment on zshrc to receive upated credentials
 ```
+
+## 16. Fresh comparison after calibration repair merge
+
+```text
+next
+```
+
+Response to the pending classifier-strategy form:
+
+```text
+compare-models
+```
+
+## 17. Documentation organization
+
+```text
+organize/move docs in the /doc dir
+```
+
+## 18. Demo scope and working scenarios
+
+```text
+this is a demo project and gemma won. no customers usage expected. add workin scenarios to docs
+```

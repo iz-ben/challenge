@@ -167,6 +167,13 @@ describe("bounded evidence-backed agent", () => {
         empty,
       ),
     ).rejects.toThrow("unapproved tool");
+    expect(
+      decodeConversationResponse({ response: { kind: "ask" } }),
+    ).toMatchObject({
+      action: { kind: "ask" },
+      promptTokens: null,
+      completionTokens: null,
+    });
     expect(() => decodeConversationResponse({ response: "not JSON" })).toThrow(
       "non-JSON",
     );

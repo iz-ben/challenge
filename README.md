@@ -2,7 +2,11 @@
 
 A read-only Workers deployment troubleshooting project built on Cloudflare Workers and a SQLite-backed Durable Object with the Agents SDK Lifecycle.
 
-**Current milestone: deterministic preview, offline embedding-classification pipeline, and an internal bounded agent loop. This is not a finished live agent.** The UI explicitly identifies deterministic mode. It never calls Workers AI or queries customer accounts.
+**Demo project: EmbeddingGemma 2 is the selected classifier for curated synthetic scenarios; no customer usage is expected.** The current UI remains deterministic, with an internal bounded agent loop and recorded model comparisons. Live AI integration is not finished.
+
+Documentation: [delivery plan](doc/plan.md), [manual review](doc/MANUAL_REVIEW.md), and [prompt history](doc/PROMPT_HISTORY.md).
+
+Start with the [working demo scenarios](doc/DEMO_SCENARIOS.md): three current UI walkthroughs, four recorded Gemma successes, and an unsupported-case abstention.
 
 ## Run locally
 
@@ -43,7 +47,7 @@ Supported configuration inspection: KV, R2, D1, service bindings, Durable Object
 
 ## Optional real-model classification evaluation
 
-First enable Workers AI on the chosen account and configure `CLOUDFLARE_ACCOUNT_ID` and a **separate** `CLOUDFLARE_AI_TOKEN` with the Workers AI permissions in [plan.md](plan.md). Configure credentials locally; never paste them into chat, commit them, or reuse the deployment token.
+First enable Workers AI on the chosen account and configure `CLOUDFLARE_ACCOUNT_ID` and a **separate** `CLOUDFLARE_AI_TOKEN` with the Workers AI permissions in [plan.md](doc/plan.md). Configure credentials locally; never paste them into chat, commit them, or reuse the deployment token.
 
 ```sh
 npm run embeddings:generate
@@ -56,7 +60,25 @@ The shared `wrangler-evidence-v2` renderer embeds redacted error/context and par
 
 **Genuine EmbeddingGemma measurements:** tuning accepted 6/15 supported cases across all classes with zero unsafe acceptances. The unchanged held-out set then failed the release gate: 2/9 supported cases correctly accepted, nine total abstentions, and one unsupported acceptance (accepted precision 2/3). The policy was not retuned against those results. See [the measured report](evaluations/embeddinggemma-corpus-v2.json). **Calibration success is not release readiness; public inference stays disabled.**
 
-Follow [MANUAL_REVIEW.md](MANUAL_REVIEW.md) before approving this milestone.
+Follow [MANUAL_REVIEW.md](doc/MANUAL_REVIEW.md) before approving this milestone.
+
+## Fresh three-model comparison
+
+`npm run models:compare` makes approved, billable REST calls using the separate AI token above. It freezes a protocol manifest before inference, prepares every model before evaluating, and writes ignored `artifacts/classifier-comparison-v1.json`. The old 12 exposed cases are excluded; 24 new synthetic cases contain six per supported class and six unsupported cases. All models receive the same parsed-fact evidence, neutral batch indexes, and four-case evaluation batches. Gemma calibrates on the unchanged 21 references/21 tuning cases; Clef/Llama use fixed zero-shot criteria. This compares implemented strategies, not equal-training model capabilities.
+
+**Measured on 2026-11-30; Gemma is the user-selected demo winner for conservative acceptance and low cost.** It accepted four cases correctly with zero unsafe acceptances in this comparison, at the cost of low coverage. None passed the original broad research gate (at least 17/18 supported correct, zero unsafe, and tuning safety). That gate and its results remain unchanged; it is not a prerequisite for documenting a curated demo.
+
+| Model | Supported correct | Unsafe accepts | Abstentions / 24 | Eval batch p50 | Pros | Cons demonstrated |
+| --- | --- | --- | --- | --- | --- | --- |
+| EmbeddingGemma 2 | 4/18 | 0 | 20 | 515 ms | Cheap, inspectable references; tuning safety passed | Safe policy rejected most supported issues |
+| Clef-flash | 17/18 | 4 | 3 | 499 ms | Fast typed choices and probability output | Tuning unsafe; accepted local/runtime negatives and the injection fixture |
+| Llama 3.3 70B Fast | 17/18 | 1 | 6 | 2,284 ms | Rejected all six unsupported evaluation cases; potential reuse of the conversation model | Tuning unsafe; confused AI environment inheritance with missing binding; slower |
+
+Latency is observed **per four-case request**, not per case or production throughput. Preparation is separate in the saved request records. Successful runs used 7,487 Gemma input tokens; 21,175 Clef input tokens; and 8,879 input/663 output Llama tokens. At documented prices these correspond to roughly $0.000013, $0.000805, and $0.004095 before free allowances. Usage/cost for the initial failed Llama contract attempt is unknown and excluded, so this is not an exact total invoice.
+
+The first Llama attempt stopped during tuning because the decoder incorrectly required a JSON string. Cloudflare's [JSON-mode contract](https://developers.cloudflare.com/workers-ai/features/json-mode/) returns a structured object. The shared decoder now handles both encodings with the same strict action/classification validation and output bound. **Only Llama was rerun**, using `npm run models:compare -- --llama-only`; that writes separate `-llama` artifacts. Prompts, dataset, thresholds policy, and hashes did not change. Its first fresh evaluation was in this second run; Gemma/Clef results were not rerun or replaced.
+
+Reviewed snapshots: [initial comparison](evaluations/classifier-comparison-v1.json) and [Llama-only completion](evaluations/classifier-comparison-v1-llama.json). Gemma was selected explicitly for the demo, not automatically promoted by the benchmark. No index is replaced and public inference remains disabled. These now-exposed cases are walkthrough examples, not fresh held-out evidence for subsequent model/prompt changes.
 
 ## Internal agent loop
 
@@ -66,16 +88,18 @@ Agent turns are stored separately from existing deterministic turns in the same 
 
 Completed retries reuse saved results; simultaneous identical requests share the active attempt. Failed attempts are not automatically replayed and count toward the ten-attempt session limit. A persisted interrupted attempt requires reset, preventing blind replay after restart. Reset/expiry cancels active work and prevents late results from restoring deleted evidence; cancellation cannot guarantee that a provider stops billing.
 
-**`/api/chat` is still disabled.** The internal binding provider also refuses inference while `INFERENCE_ENABLED` is false. Tests inject scripted providers without Cloudflare credentials. No genuine Llama run has been performed. Embedding candidates are explicitly unavailable until a validated real index is configured; the loop currently uses deterministic evidence rules, not fabricated embedding scores.
+**`/api/chat` is still disabled.** The internal binding provider also refuses inference while `INFERENCE_ENABLED` is false. Tests inject scripted providers without Cloudflare credentials. Genuine Llama classification does not validate its end-to-end agent loop, which remains unmeasured. Embedding candidates are explicitly unavailable until a validated real index is configured; the loop currently uses deterministic evidence rules, not fabricated embedding scores.
 
 ## Remaining before an AI/live demo
 
-Resolve the failed classification release gate under a fresh evaluation protocol before treating this index as release-ready. Then connect validated candidates to the agent, validate the Llama contract, and add Turnstile, exact model-context accounting, and global inference budgets before connecting live chat/UI. Cloudflare-support routing needs explicit platform evidence; it is intentionally not reachable from these basic checks.
+The model decision is settled: use Gemma's conservative classifier for the [documented demo scenarios](doc/DEMO_SCENARIOS.md), preserving abstention and existing thresholds. Connect its candidates to the bounded agent and verify those named flows end to end. A new broad classifier study is not required for this demo; any future generalization claim needs fresh evaluation.
 
-Then configure Cloudflare account resources and scoped credentials, implement the manually triggered production deployment workflow, and complete real-model, observability, and browser release gates in [plan.md](plan.md). Do not present the foundation as the completed assignment.
+Keep session isolation, read-only tools, secret redaction, bounded inference cost, and a kill switch. Hosted access controls should match the demo audience; no customer rollout is planned. Cloudflare-support routing remains unavailable without explicit platform evidence.
+
+Then configure Cloudflare account resources and scoped credentials, implement the manually triggered production deployment workflow, and complete real-model, observability, and browser release gates in [plan.md](doc/plan.md). Do not present the foundation as the completed assignment.
 
 No deployment has been attempted. A future deployment token should use temporary Workers product-level Admin for creation and individual-Worker Editor for updates. No customer API token belongs in this application.
 
 ## AI-assisted development evidence
 
-[PROMPT_HISTORY.md](PROMPT_HISTORY.md) contains the verbatim user prompts from the agreed cutoff. It is a prompt-only record, not a full Copilot transcript. Export the final session using `/share file`, omit pre-cutoff discussion, mark any secret redactions, and include the reviewed transcript before submission.
+[PROMPT_HISTORY.md](doc/PROMPT_HISTORY.md) contains the verbatim user prompts from the agreed cutoff. It is a prompt-only record, not a full Copilot transcript. Export the final session using `/share file`, omit pre-cutoff discussion, mark any secret redactions, and include the reviewed transcript before submission.

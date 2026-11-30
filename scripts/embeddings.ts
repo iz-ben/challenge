@@ -1,4 +1,4 @@
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { corpusCases } from "../src/corpus";
 import {
@@ -8,23 +8,10 @@ import {
 } from "../src/embedding-index";
 import { restEmbeddingProvider } from "../src/embeddings";
 import { InputError } from "../src/errors";
+import { saveArtifact } from "./artifacts";
 
 const artifactDirectory = resolve("artifacts");
 const indexPath = resolve(artifactDirectory, "embedding-index.json");
-
-async function saveArtifact(path: string, value: unknown): Promise<void> {
-  await mkdir(artifactDirectory, { recursive: true });
-  const temporary = `${path}.${crypto.randomUUID()}.tmp`;
-  try {
-    await writeFile(temporary, `${JSON.stringify(value, null, 2)}\n`, {
-      flag: "wx",
-    });
-    await rename(temporary, path);
-  } catch (error) {
-    await rm(temporary, { force: true });
-    throw error;
-  }
-}
 
 async function main() {
   const command = process.argv[2];
