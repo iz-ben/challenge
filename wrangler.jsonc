@@ -16,12 +16,25 @@
     "remote": true
   },
   "durable_objects": {
-    "bindings": [{ "name": "TRIAGE", "class_name": "TriageSession" }]
+    "bindings": [
+      { "name": "TRIAGE", "class_name": "TriageSession" },
+      { "name": "DEMO_CONTROLS", "class_name": "DemoControls" }
+    ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["TriageSession"] }],
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["TriageSession"] },
+    { "tag": "v2", "new_sqlite_classes": ["DemoControls"] }
+  ],
   "vars": {
     "INFERENCE_ENABLED": "false",
-    "REVISION": "development"
+    "REVISION": "development",
+    "TURNSTILE_SITE_KEY": "",
+    "TURNSTILE_HOSTNAME": "",
+    "DAILY_AI_REQUEST_LIMIT": "100",
+    "DAILY_AI_INPUT_LIMIT": "250000",
+    "DAILY_AI_OUTPUT_LIMIT": "20000",
+    "DAILY_VERIFICATION_LIMIT": "200",
+    "SESSION_INFERENCE_INTERVAL_MS": "10000"
   },
   "observability": {
     "enabled": true,
@@ -33,10 +46,20 @@
       "workers_dev": false,
       "vars": {
         "INFERENCE_ENABLED": "false",
-        "REVISION": "development"
+        "REVISION": "development",
+        "TURNSTILE_SITE_KEY": "",
+        "TURNSTILE_HOSTNAME": "",
+        "DAILY_AI_REQUEST_LIMIT": "100",
+        "DAILY_AI_INPUT_LIMIT": "250000",
+        "DAILY_AI_OUTPUT_LIMIT": "20000",
+        "DAILY_VERIFICATION_LIMIT": "200",
+        "SESSION_INFERENCE_INTERVAL_MS": "10000"
       },
       "durable_objects": {
-        "bindings": [{ "name": "TRIAGE", "class_name": "TriageSession" }]
+        "bindings": [
+          { "name": "TRIAGE", "class_name": "TriageSession" },
+          { "name": "DEMO_CONTROLS", "class_name": "DemoControls" }
+        ]
       }
     }
   }

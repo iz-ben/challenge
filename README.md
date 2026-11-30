@@ -2,7 +2,7 @@
 
 A read-only Workers deployment troubleshooting project built on Cloudflare Workers and a SQLite-backed Durable Object with the Agents SDK Lifecycle.
 
-**Demo project: Gemma classification is integrated with the bounded Llama agent and six known walkthroughs passed real REST inference. No customer usage is expected.** The browser UI remains deterministic; public chat, hosted access/cost controls, and deployment are unfinished.
+**Demo project: Gemma classification is integrated with the bounded Llama agent and six known walkthroughs passed real REST inference. No customer usage is expected.** Public Turnstile verification and persistent inference caps are implemented. The browser UI remains deterministic; live chat, real-widget/deployed verification, and deployment are unfinished.
 
 Documentation: [delivery plan](doc/plan.md), [manual review](doc/MANUAL_REVIEW.md), and [prompt history](doc/PROMPT_HISTORY.md).
 
@@ -42,6 +42,7 @@ npm run eval
 - A schema-constrained Llama decision loop with an allowlisted read-only tool executor and server-enforced evidence/routing rules.
 - Persistent agent follow-ups, tool provenance, usage, request deduplication, attempt limits, cancellation, and reset/expiry handling.
 - A bundled genuine reference index, bounded Gemma candidates, per-step Llama decision schemas, and preserved real-agent walkthrough results.
+- Cookie-owned Turnstile challenges, one-hour inference authorization, global token-replay protection, per-session throttling, and atomic daily inference reservations.
 - Credential-free GitHub Actions CI; commits do not deploy.
 
 Supported configuration inspection: KV, R2, D1, service bindings, Durable Objects, queue producers, AI, static assets, and vars. It does not verify resource existence or runtime secrets.
@@ -105,13 +106,31 @@ These commands are billable. The default checks the four accepted comparison sce
 
 ## Remaining before an AI/live demo
 
-Gemma candidate integration and named REST agent flows are complete. Next connect the live chat UI only after hosted access and inference-cost controls are ready, then verify the deployed binding and browser flows. A new broad classifier study is not required for this demo; any future generalization claim needs fresh evaluation.
+Gemma candidate integration, named REST agent flows, and server-side public-demo controls are complete. Next connect the Turnstile widget and live chat UI, then verify the real widget, deployed binding, and browser flows before enabling inference. A new broad classifier study is not required for this demo; any future generalization claim needs fresh evaluation.
 
 Keep session isolation, read-only tools, secret redaction, bounded inference cost, and a kill switch. Hosted access controls should match the demo audience; no customer rollout is planned. Cloudflare-support routing remains unavailable without explicit platform evidence.
 
 Then configure Cloudflare account resources and scoped credentials, implement the manually triggered production deployment workflow, and complete real-model, observability, and browser release gates in [plan.md](doc/plan.md). Do not present the foundation as the completed assignment.
 
 No deployment has been attempted. A future deployment token should use temporary Workers product-level Admin for creation and individual-Worker Editor for updates. No customer API token belongs in this application.
+
+## Public-demo controls
+
+Access is **anonymous with Turnstile**, not a reviewer allowlist. `GET /api/session/challenge` returns a public sitekey, action, and independent cookie-owned `cData`; `POST /api/session/verify` accepts only `{ "token": "..." }`. Server validation checks hostname, action, nonce, and five-minute freshness. Authorization lasts one hour and is revoked by reset/expiry. Tokens are atomically claimed globally before Siteverify, because its replay detection is eventually consistent; only hashes are retained for ten minutes.
+
+Set `TURNSTILE_SITE_KEY` and the exact `TURNSTILE_HOSTNAME` in Wrangler when the demo hostname is known. Store `TURNSTILE_SECRET_KEY` with Wrangler's interactive secret input or the dashboard, never a command argument or committed variable. Empty configuration fails closed. Public dummy keys cannot satisfy these strict metadata checks; credential-free tests mock Siteverify rather than weaken them. The widget is not connected yet.
+
+| Guard | Default |
+| --- | --- |
+| Daily model requests, including Gemma | 100 |
+| Daily input credits | 250,000 |
+| Daily reserved output tokens | 20,000 |
+| Daily Siteverify attempts, including failures | 200 |
+| Interval between new session inference attempts | 10 seconds |
+
+`DemoControls` is an additional SQLite Durable Object class in the same Worker, not a separate service. Its fixed global actor reserves before every hosted model call; reservations survive session reset and are never refunded, including provider failures, unknown usage, or cancellation. Daily counters roll at 00:00 UTC. Input credits equal serialized request UTF-8 bytes plus 1,024 template-headroom credits; they are conservative accounting, **not exact tokenizer counts or a guarantee against all platform charges**. Output reserves the enforced 512-token cap per Llama call. The existing byte/context/turn bounds remain.
+
+Limit exhaustion returns explicit errors with retry information; metadata-only reservation/rejection and 80%-threshold events support monitoring. There is no public budget-reset endpoint. The separate approved REST evaluation CLI does not use the hosted budget. `/api/chat` remains 503 and `INFERENCE_ENABLED` remains false.
 
 ## AI-assisted development evidence
 

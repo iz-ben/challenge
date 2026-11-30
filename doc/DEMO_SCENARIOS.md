@@ -4,6 +4,8 @@ This is a synthetic, reviewer-facing demo, not a customer support service. **Emb
 
 The browser currently runs deterministic checks. The four Gemma examples below now also passed the internal Gemma/Llama REST agent loop; they are not extra UI buttons or deployed browser flows. No new inference run or deployment is needed to review the committed results.
 
+Anonymous Turnstile access is selected. Server-side verification and daily inference reservations are implemented, but the widget and live chat are not connected yet. Follow [the controls review](MANUAL_REVIEW.md#public-demo-controls-review); do not treat the fixture UI as a protected live agent.
+
 ## Click-through scenarios available now
 
 From the repository root, run `npm run dev` and open the URL Wrangler prints. Select a fixture button, then **Inspect evidence**.

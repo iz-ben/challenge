@@ -129,3 +129,15 @@ this is a demo project and gemma won. no customers usage expected. add workin sc
 ```text
 next
 ```
+
+## 20. Public-demo controls after agent integration merge
+
+```text
+next
+```
+
+Response to the hosted-access decision form:
+
+```text
+anonymous_turnstile
+```
