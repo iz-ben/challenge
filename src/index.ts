@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { InputError } from "./errors";
 import { fixtures } from "./fixtures";
-import { redact } from "./privacy";
+import { sanitizeDiagnosticInput } from "./privacy";
 import { inputSchema } from "./schema";
 
 export { TriageSession } from "./session";
@@ -123,7 +123,7 @@ async function route(
     return json(
       {
         error:
-          "Live inference is not implemented in this foundation. Use the explicitly labeled deterministic diagnostic preview.",
+          "Live chat is disabled until production controls and real-model release gates are complete. Use the explicitly labeled deterministic diagnostic preview.",
       },
       503,
     );
@@ -137,14 +137,7 @@ async function route(
     const serialized = JSON.stringify(body.data.input);
     if (new TextEncoder().encode(serialized).byteLength > 32768)
       throw new InputError("Submitted diagnostic evidence exceeds 32 KiB.");
-    const clean = inputSchema.parse({
-      ...body.data.input,
-      error: redact(body.data.input.error),
-      configuration: redact(body.data.input.configuration),
-      command: redact(body.data.input.command),
-      wranglerVersion: redact(body.data.input.wranglerVersion),
-      expectedBinding: redact(body.data.input.expectedBinding),
-    });
+    const clean = sanitizeDiagnosticInput(body.data.input);
     const result = await session.submit(clean, body.data.id);
     if ("error" in result) {
       console.warn({

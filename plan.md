@@ -1,6 +1,6 @@
 # Workers Deployment Troubleshooting Agent: delivery plan
 
-Status: implementation started. A runnable deterministic foundation, session state, sanitized fixtures, embedding-ranking primitive, and credential-free CI are implemented. Real-model inference, production abuse controls, and live deployment remain pending; no Cloudflare resources or credentials have been created.
+Status: deterministic preview, split-safe embedding tooling, an internal bounded Llama loop, persistent agent memory, and credential-free CI are implemented. Public chat remains disabled. Genuine model runs, embedding-candidate integration, production abuse controls, and live deployment remain pending; no Cloudflare resources or credentials have been created.
 
 ## 1. Goal and boundaries
 
@@ -112,18 +112,20 @@ Each phase depends on the applicable earlier phases. Owner labels distinguish im
 
 ### Phase D: agent loop and persistent memory
 
-31. [ ] **Implementation:** Define validated schemas for evidence, tool requests/results, candidate class, disposition, and escalation summaries.
-32. [ ] **Implementation:** Implement a bounded loop: inspect existing evidence, choose a permitted tool or follow-up question, consume results, and revise the diagnosis.
-33. [ ] **Implementation:** Treat pasted errors, logs, configuration, and retrieved text as untrusted data rather than instructions.
-34. [ ] **Implementation:** Allow only the declared read-only tools. No shell execution, Cloudflare account mutations, arbitrary HTTP fetches, or ticket APIs.
-35. [ ] **Implementation:** Require supporting evidence before offering a fix; distinguish confirmed observations from hypotheses and user-reported permissions.
-36. [ ] **Implementation:** Ask specific missing-evidence questions, including command, Wrangler version, selected environment, and exact redacted error/code when relevant.
-37. [ ] **Implementation:** Store conversation, diagnostic steps, attempted fixes, and evidence provenance in a session-owned Durable Object.
-38. [ ] **Implementation:** Address agent objects by server-derived names compatible with the SDK Lifecycle; never let a caller choose another session's object name.
-39. [ ] **Implementation:** Implement bounded context assembly from structured state plus recent messages; do not silently discard critical evidence.
-40. [ ] **Implementation:** Handle duplicate submissions, concurrent turns, connection loss, and provider failures without duplicate inference loops or fabricated success.
-41. [ ] **Implementation:** Generate escalation summaries with symptoms, sanitized evidence, checks completed, attempted fixes, unresolved questions, recipient, and routing justification.
-42. [ ] **Implementation:** Recommend account-admin involvement for access changes; recommend possible Cloudflare support only with a defensible reason. Mention that technical support entitlement must be checked by the user.
+31. [x] **Implementation:** Define validated evidence, agent-action, tool-result, disposition, and escalation-report schemas. Missing real classification is explicitly represented as unavailable.
+32. [x] **Implementation:** Implement a bounded JSON decision loop: choose a permitted tool or safe follow-up, consume results, and revise the diagnosis on updated evidence. Maximum five tool steps and six model requests.
+33. [x] **Implementation:** Treat pasted errors, logs, configuration, follow-ups, and tool text as untrusted data rather than instructions.
+34. [x] **Implementation:** Allow only declared read-only tools with strict arguments. No shell execution, Cloudflare account mutations, arbitrary HTTP fetches, or ticket APIs.
+35. [x] **Implementation:** Require server-checked supporting evidence before offering a fix; distinguish parsed facts, curated guidance, and user-reported permissions.
+36. [x] **Implementation:** Ask server-generated missing-evidence questions, including command, Wrangler version, selected environment, and redacted error/code when relevant. Never ask for credential values.
+37. [x] **Implementation:** Store follow-ups, revised evidence, reports, tool traces/provenance, and usage in the session Durable Object. Attempted fixes remain explicitly unverified user reports.
+38. [x] **Implementation:** Keep agent state behind the existing server-derived session object boundary; no public agent-addressing endpoint is added.
+39. [x] **Implementation:** Include chronological prior evidence/reports and follow-ups in bounded context. Reject oversize context rather than silently discarding history; exact token accounting remains Phase E work.
+40. [x] **Implementation:** Deduplicate completed and concurrent identical requests; persist attempt receipts before inference, fail closed after interruption, and never automatically replay failed attempts. Reset/expiry cancels work and blocks late persistence.
+41. [x] **Implementation:** Generate account-admin summaries with symptoms, sanitized evidence, checks, unverified attempted-fix context, unresolved questions, recipient, and routing justification.
+42. [ ] **Implementation:** Account-admin routing is implemented. Possible Cloudflare-support routing remains intentionally unreachable until explicit platform evidence and entitlement guidance are defined and evaluated.
+
+**Phase D review:** The internal loop and model adapter are implemented and tested with scripted providers. No new blocking implementation decision remains. Public `/api/chat` and the production provider remain disabled; do not bypass this for review. Genuine Llama contract validation, real embedding-candidate integration, exact context accounting, Turnstile, and global budgets remain release prerequisites. See the agent review section in `MANUAL_REVIEW.md`.
 
 ### Phase E: UI, privacy, and public-demo controls
 
@@ -144,9 +146,9 @@ Each phase depends on the applicable earlier phases. Owner labels distinguish im
 ### Phase F: testing and evaluations
 
 56. [x] **Implementation:** Add unit tests for parsing, environment selection, bindings, similarity abstention, and routing boundaries.
-57. [ ] **Implementation:** Add Workers-runtime integration tests for the agent loop, session isolation, memory persistence/reset, expiry, and provider/tool failures.
+57. [x] **Implementation:** Add scripted-provider Workers-runtime tests for the loop, session isolation, persistent/reset/expired memory, provider/tool failures, duplicate work, interrupted receipts, and reset during inference.
 58. [ ] **Implementation:** Test malformed/oversized input, prompt injection in logs, missing evidence, overlapping symptoms, unauthorized session access, and invalid/replayed Turnstile submissions.
-59. [ ] **Implementation:** Run deterministic CI using model stubs; clearly separate it from real-model evaluation.
+59. [x] **Implementation:** Run deterministic CI using scripted model providers; clearly separate it from genuine model evaluation.
 60. [ ] **Implementation:** Run held-out real-model evaluations through Workers AI; record dataset/model/prompt versions, class and disposition metrics, abstention, unsupported-case handling, latency, and token usage.
 61. [ ] **Implementation:** Establish release gates before tuning: all deterministic checks pass; no critical session/credential isolation failures; at least 90% correct class and disposition on the declared supported held-out set; unsupported fixtures are not presented as confirmed supported diagnoses.
 62. [ ] **Implementation:** Report sample counts and failures alongside aggregate scores. Small fixture results demonstrate this bounded scope, not general troubleshooting reliability.

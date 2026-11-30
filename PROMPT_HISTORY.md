@@ -63,3 +63,27 @@ auto create prs for review
 ```text
 merged. for this session only ignore the global rule regarding use of worktrees. all work will go in branches in the source repo. Automatically create prs. When i say next, the current pr is merged. pull latest and implement the next milestone. Evaluate the plan for pending decisions. If none remain proceed and implement the next milestone. Provide instructions for detailed manual review
 ```
+
+## 11. PR authorization follow-up
+
+```text
+using ssh not http
+```
+
+Response to the PR authorization form:
+
+```text
+Leave PR creation manual
+```
+
+## 12. Progression while PR #2 was still open
+
+```text
+next
+```
+
+## 13. Progression after PR #2 was merged
+
+```text
+next
+```
