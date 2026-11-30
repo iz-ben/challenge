@@ -2,7 +2,9 @@
 
 Repository overview: [README](../README.md). Detailed checks: [manual review](MANUAL_REVIEW.md).
 
-Status: deterministic preview, split-safe embedding tooling, an internal bounded Llama loop, persistent memory, credential-free CI, and genuine Gemma/Clef/Llama classification comparison are implemented. None passes classification safety/accuracy gates. Public chat stays disabled. Classification strategy, end-to-end Llama validation, candidate integration, production controls, and live deployment remain pending.
+Status: Gemma is selected for a curated synthetic demo; no customer usage is expected. Deterministic preview, internal bounded Llama loop, persistent memory, CI, and genuine comparison are implemented. Broad research gates remain unmet, but further classifier research is not a demo prerequisite. Candidate integration, named end-to-end flows, hosted access/cost controls, and live deployment remain pending.
+
+Demo acceptance is based on the [working scenarios](DEMO_SCENARIOS.md), honest abstention, read-only evidence/routing, memory, and bounded cost. This is not a production customer-support release. Recorded benchmark failures and calibration constraints remain unchanged.
 
 ## 1. Goal and boundaries
 
@@ -65,7 +67,7 @@ Documented prices checked on 2026-11-30; recheck before deployment. This is a ca
 | Cloudflare Clef-flash | Direct typed choices and per-option probabilities; purpose-built for decisions | Not a general chat agent; probabilities require evaluation; adds another model integration | $0.038 input; no output charge |
 | Llama 3.3 70B Fast | Conversation, function calling, explanations, and escalation summaries | More expensive; hallucinations and malformed decisions require guardrails | $0.293 input / $2.253 output |
 
-EmbeddingGemma remains the requested implementation, not an approved live classifier. The user-approved fresh comparison is complete; see the measured side-by-side pros/cons in `README.md`. Gemma accepted 4/18 supported cases safely; Clef and Llama each got 17/18 but made four and one unsafe acceptances respectively, and both failed tuning safety. No model is promoted.
+**Model decision settled:** Gemma won for this demo's conservative behavior and low cost. It accepted 4/18 supported cases with zero unsafe acceptances in the comparison; Clef and Llama each got 17/18 with four and one unsafe acceptances. Use Gemma for the curated walkthroughs and retain abstention elsewhere. This is a user-selected demo strategy, not a claim that broad research gates passed or live integration is complete.
 
 ## 3. Ordered implementation and release checklist
 
@@ -114,7 +116,7 @@ Each phase depends on the applicable earlier phases. Owner labels distinguish im
 
 **Fresh comparison completed:** `src/comparison-corpus.ts` retains the 42 training/tuning cases and replaces the 12 exposed cases with 24 new cases. Protocol/dataset hashes are persisted before calls; prompts and preparations freeze before evaluation. Four-case batches fit the 12,000-byte request bound without truncation. Real Gemma, Clef, and Llama results, usage, latency, and failures are preserved in `evaluations/classifier-comparison-v1*.json`. Llama's initial JSON-object contract failure is retained; its separate retry changes decoding only, not prompts, evidence, labels, or policy. No classifier passes all gates.
 
-**Pending decision before candidate integration:** choose a conservative evidence-gated/hybrid strategy, further classifier research, or an explicitly narrower supported scope. Any change informed by these results must retire comparison-v1 as fresh held-out evidence and freeze another protocol before evaluation. Do not silently loosen zero-unsafe safety. Production controls can be built independently with inference disabled.
+**Next demo work:** integrate Gemma candidates with the existing evidence-gated agent and verify the named scenarios end to end. Keep thresholds and read-only rules unchanged; unknown inputs may abstain. No additional model-selection decision or broad corpus expansion blocks this curated demo. Future model/prompt research informed by these results needs a new protocol and fresh cases.
 
 ### Phase D: agent loop and persistent memory
 
@@ -131,9 +133,11 @@ Each phase depends on the applicable earlier phases. Owner labels distinguish im
 41. [x] **Implementation:** Generate account-admin summaries with symptoms, sanitized evidence, checks, unverified attempted-fix context, unresolved questions, recipient, and routing justification.
 42. [ ] **Implementation:** Account-admin routing is implemented. Possible Cloudflare-support routing remains intentionally unreachable until explicit platform evidence and entitlement guidance are defined and evaluated.
 
-**Phase D review:** The internal loop is tested with scripted providers. Genuine classification verified Llama's structured JSON response contract; the shared decoder also fixes the internal adapter's string-only assumption. This does not validate real tool selection or disposition. Public `/api/chat` and the production provider remain disabled. End-to-end Llama evaluation, validated candidate integration, exact context accounting, Turnstile, and global budgets remain prerequisites.
+**Phase D review:** The internal loop is tested with scripted providers. Genuine classification verified Llama's structured JSON response contract; the shared decoder also fixes the internal adapter's string-only assumption. This does not validate real tool selection or disposition. Public `/api/chat` and the production provider remain disabled. Named end-to-end flows, Gemma candidate integration, bounded model context/cost, and appropriate hosted access controls remain demo prerequisites.
 
 ### Phase E: UI, privacy, and public-demo controls
+
+Keep the demo fixture-focused, with no customer-data or production-support promise. Session ownership, redaction, read-only execution, inference limits, and the kill switch still matter. Turnstile steps apply to anonymous public inference; a reviewer-only deployment can instead use restricted access as described in section 5.
 
 43. [ ] **Implementation:** Build a small accessible chat UI with fixture buttons, pasted configuration/error fields, follow-up responses, and visible diagnostic progress.
 44. [ ] **Implementation:** Show evidence-backed results, uncertainty, developer steps, and a copy/download escalation summary.
@@ -156,7 +160,7 @@ Each phase depends on the applicable earlier phases. Owner labels distinguish im
 58. [ ] **Implementation:** Test malformed/oversized input, prompt injection in logs, missing evidence, overlapping symptoms, unauthorized session access, and invalid/replayed Turnstile submissions.
 59. [x] **Implementation:** Run deterministic CI using scripted model providers; clearly separate it from genuine model evaluation.
 60. [ ] **Implementation:** Genuine three-model classification, request latency, usage, and failed gates are recorded. Disposition, real Llama-loop, production latency, and final release evaluations remain pending.
-61. [ ] **Implementation:** Establish release gates before tuning: all deterministic checks pass; no critical session/credential isolation failures; at least 90% correct class and disposition on the declared supported held-out set; unsupported fixtures are not presented as confirmed supported diagnoses.
+61. [ ] **Implementation:** Demo acceptance: all deterministic checks pass; session/credential isolation holds; the documented named scenarios work end to end with correct evidence/routing and unsupported inputs are not forced into a diagnosis. Keep the original 90% broad research gate in the benchmark; do not relabel its failures as passes.
 62. [ ] **Implementation:** Report sample counts and failures alongside aggregate scores. Small fixture results demonstrate this bounded scope, not general troubleshooting reliability.
 63. [ ] **Implementation:** Compare against a deterministic error-pattern baseline on the eventual release protocol. Clef-flash and Llama-only classification experiments are complete, but no result qualifies for promotion.
 64. [ ] **Implementation:** Fix release-blocking failures or narrow documented supported cases; do not hide failures by silently replacing held-out cases.

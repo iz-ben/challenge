@@ -117,3 +117,9 @@ compare-models
 ```text
 organize/move docs in the /doc dir
 ```
+
+## 18. Demo scope and working scenarios
+
+```text
+this is a demo project and gemma won. no customers usage expected. add workin scenarios to docs
+```

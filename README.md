@@ -2,9 +2,11 @@
 
 A read-only Workers deployment troubleshooting project built on Cloudflare Workers and a SQLite-backed Durable Object with the Agents SDK Lifecycle.
 
-**Current milestone: deterministic preview, internal bounded agent loop, and genuine three-model classification comparison. No classifier passed the safety/accuracy gates; this is not a finished live agent.** The UI remains deterministic and never calls Workers AI or queries customer accounts.
+**Demo project: EmbeddingGemma 2 is the selected classifier for curated synthetic scenarios; no customer usage is expected.** The current UI remains deterministic, with an internal bounded agent loop and recorded model comparisons. Live AI integration is not finished.
 
 Documentation: [delivery plan](doc/plan.md), [manual review](doc/MANUAL_REVIEW.md), and [prompt history](doc/PROMPT_HISTORY.md).
+
+Start with the [working demo scenarios](doc/DEMO_SCENARIOS.md): three current UI walkthroughs, four recorded Gemma successes, and an unsupported-case abstention.
 
 ## Run locally
 
@@ -64,7 +66,7 @@ Follow [MANUAL_REVIEW.md](doc/MANUAL_REVIEW.md) before approving this milestone.
 
 `npm run models:compare` makes approved, billable REST calls using the separate AI token above. It freezes a protocol manifest before inference, prepares every model before evaluating, and writes ignored `artifacts/classifier-comparison-v1.json`. The old 12 exposed cases are excluded; 24 new synthetic cases contain six per supported class and six unsupported cases. All models receive the same parsed-fact evidence, neutral batch indexes, and four-case evaluation batches. Gemma calibrates on the unchanged 21 references/21 tuning cases; Clef/Llama use fixed zero-shot criteria. This compares implemented strategies, not equal-training model capabilities.
 
-**Measured on 2026-11-30; no model qualifies.** Evaluation requires at least 17/18 supported cases correct and zero unsafe acceptances, plus a safe tuning gate. Unsafe includes wrong supported classes, not just unsupported inputs.
+**Measured on 2026-11-30; Gemma is the user-selected demo winner for conservative acceptance and low cost.** It accepted four cases correctly with zero unsafe acceptances in this comparison, at the cost of low coverage. None passed the original broad research gate (at least 17/18 supported correct, zero unsafe, and tuning safety). That gate and its results remain unchanged; it is not a prerequisite for documenting a curated demo.
 
 | Model | Supported correct | Unsafe accepts | Abstentions / 24 | Eval batch p50 | Pros | Cons demonstrated |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -76,7 +78,7 @@ Latency is observed **per four-case request**, not per case or production throug
 
 The first Llama attempt stopped during tuning because the decoder incorrectly required a JSON string. Cloudflare's [JSON-mode contract](https://developers.cloudflare.com/workers-ai/features/json-mode/) returns a structured object. The shared decoder now handles both encodings with the same strict action/classification validation and output bound. **Only Llama was rerun**, using `npm run models:compare -- --llama-only`; that writes separate `-llama` artifacts. Prompts, dataset, thresholds policy, and hashes did not change. Its first fresh evaluation was in this second run; Gemma/Clef results were not rerun or replaced.
 
-Reviewed snapshots: [initial comparison](evaluations/classifier-comparison-v1.json) and [Llama-only completion](evaluations/classifier-comparison-v1-llama.json). No winner is automatically selected, no index is replaced, and public inference remains disabled. These now-exposed cases cannot be used as fresh held-out evidence for subsequent model/prompt changes.
+Reviewed snapshots: [initial comparison](evaluations/classifier-comparison-v1.json) and [Llama-only completion](evaluations/classifier-comparison-v1-llama.json). Gemma was selected explicitly for the demo, not automatically promoted by the benchmark. No index is replaced and public inference remains disabled. These now-exposed cases are walkthrough examples, not fresh held-out evidence for subsequent model/prompt changes.
 
 ## Internal agent loop
 
@@ -90,7 +92,9 @@ Completed retries reuse saved results; simultaneous identical requests share the
 
 ## Remaining before an AI/live demo
 
-Choose a conservative classification strategy under another fresh protocol: the three-model comparison resolved measurement, not the failed classification gate. Do not loosen safety or retune against the exposed cases. Then connect validated candidates to the agent, evaluate the real Llama loop, and add Turnstile, exact model-context accounting, and global inference budgets before connecting live chat/UI. Cloudflare-support routing needs explicit platform evidence; it is intentionally not reachable from these basic checks.
+The model decision is settled: use Gemma's conservative classifier for the [documented demo scenarios](doc/DEMO_SCENARIOS.md), preserving abstention and existing thresholds. Connect its candidates to the bounded agent and verify those named flows end to end. A new broad classifier study is not required for this demo; any future generalization claim needs fresh evaluation.
+
+Keep session isolation, read-only tools, secret redaction, bounded inference cost, and a kill switch. Hosted access controls should match the demo audience; no customer rollout is planned. Cloudflare-support routing remains unavailable without explicit platform evidence.
 
 Then configure Cloudflare account resources and scoped credentials, implement the manually triggered production deployment workflow, and complete real-model, observability, and browser release gates in [plan.md](doc/plan.md). Do not present the foundation as the completed assignment.
 
