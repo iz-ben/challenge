@@ -1,5 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
+import realDeveloperAction from "../evaluations/gemma-agent-demo-developer-action-v3.json";
+import realDemo from "../evaluations/gemma-agent-demo-v3.json";
 import { runAgentTurn } from "../src/agent";
+import {
+  classifiedCandidateSchema,
+  loadDemoIndex,
+} from "../src/agent-candidate";
+import { agentTurnSchema } from "../src/agent-schema";
+import { embeddingModel } from "../src/classifier";
+import { comparisonHeldOut } from "../src/comparison-corpus";
 import {
   bindingConversationProvider,
   type ConversationBinding,
@@ -9,7 +18,7 @@ import {
   decodeConversationResponse,
 } from "../src/conversation";
 import { fixtures } from "../src/fixtures";
-import type { DiagnosticInput, SessionState } from "../src/schema";
+import type { DiagnosticInput, IssueClass, SessionState } from "../src/schema";
 
 function input(id = "environment-reference"): DiagnosticInput {
   const fixture = fixtures.find((value) => value.id === id);
@@ -24,9 +33,11 @@ function guidance(issueClass: string) {
 }
 function scripted(actions: unknown[]) {
   const contexts: ConversationMessage[][] = [];
+  const schemas: unknown[] = [];
   const provider: ConversationProvider = {
-    async decide(messages) {
+    async decide(messages, _signal, schema) {
       contexts.push(messages);
+      schemas.push(schema);
       if (!actions.length) throw new Error("Unexpected extra model request.");
       return {
         response: JSON.stringify(actions.shift()),
@@ -34,14 +45,192 @@ function scripted(actions: unknown[]) {
       };
     },
   };
-  return { provider, contexts };
+  return { provider, contexts, schemas };
 }
 const empty: SessionState = { turns: [], expiresAt: Date.now() + 100000 };
 function submission(evidence = input(), message = "") {
   return { id: crypto.randomUUID(), input: evidence, message };
 }
+function candidateProvider(issueClass: IssueClass | null) {
+  return {
+    classify: vi.fn(async () =>
+      classifiedCandidateSchema.parse({
+        status: "classified",
+        model: embeddingModel,
+        diagnosticAuthority: "candidate-only",
+        issueClass,
+        abstained: issueClass === null,
+        topSimilarity: 0.99,
+        classMargin: 0.02,
+        matches: [
+          {
+            id: "synthetic-test-reference",
+            issueClass: issueClass ?? "missing_binding",
+            similarity: 0.99,
+          },
+        ],
+        promptTokens: 12,
+        corpusHash: "0".repeat(64),
+        indexGeneratedAt: "2026-11-30T00:00:00.000Z",
+      }),
+    ),
+  };
+}
 
 describe("bounded evidence-backed agent", () => {
+  it("keeps recorded real walkthroughs compatible with the bundled index and persisted-turn schema", async () => {
+    const index = await loadDemoIndex();
+    for (const report of [realDemo, realDeveloperAction]) {
+      expect(report.index).toEqual({
+        corpusHash: index.corpusHash,
+        generatedAt: index.generatedAt,
+        policy: index.policy,
+      });
+      for (const result of report.results) {
+        const turn = agentTurnSchema.parse(result.turn);
+        expect(turn.candidate).toMatchObject({
+          corpusHash: index.corpusHash,
+          indexGeneratedAt: index.generatedAt,
+        });
+        expect(turn.report.issueClass).toBe(result.expectedClass);
+        expect(turn.report.disposition).toBe(result.expectedDisposition);
+      }
+    }
+  });
+  it("uses a Gemma hint to inspect the exact alias while retaining missing-evidence routing", async () => {
+    const fixture = comparisonHeldOut.find((entry) => entry.id === "cmp-01");
+    if (!fixture) throw new Error("Missing demo fixture.");
+    const classifier = candidateProvider("missing_binding");
+    const model = scripted([
+      inspect,
+      compare,
+      guidance("missing_binding"),
+      { kind: "ask" },
+    ]);
+    const turn = await runAgentTurn(
+      model.provider,
+      submission(fixture.input),
+      empty,
+      new AbortController().signal,
+      classifier,
+    );
+    expect(classifier.classify).toHaveBeenCalledTimes(1);
+    expect(turn.candidate).toMatchObject({
+      status: "classified",
+      issueClass: "missing_binding",
+      promptTokens: 12,
+    });
+    expect(turn.report).toMatchObject({
+      issueClass: "missing_binding",
+      disposition: "needs_evidence",
+      steps: [],
+    });
+    expect(model.contexts[0]?.[1]?.content).toContain("candidate-only");
+  });
+
+  it("requires server evidence despite an accepted permission candidate", async () => {
+    const disagreements: (IssueClass | null)[] = [
+      null,
+      "deployment_permission_error",
+    ];
+    for (const issueClass of disagreements) {
+      const deferred = await runAgentTurn(
+        scripted([inspect, { kind: "ask" }]).provider,
+        submission(),
+        empty,
+        new AbortController().signal,
+        candidateProvider(issueClass),
+      );
+      expect(deferred.report).toMatchObject({
+        disposition: "needs_evidence",
+        steps: [],
+        escalationSummary: null,
+      });
+    }
+    await expect(
+      runAgentTurn(
+        scripted([inspect, { kind: "finish" }]).provider,
+        submission(input("unsupported-evaluation")),
+        empty,
+        new AbortController().signal,
+        candidateProvider("deployment_permission_error"),
+      ),
+    ).rejects.toThrow("without sufficient supported evidence");
+    const fixture = comparisonHeldOut.find((entry) => entry.id === "cmp-15");
+    if (!fixture) throw new Error("Missing demo fixture.");
+    const turn = await runAgentTurn(
+      scripted([
+        inspect,
+        { kind: "tool", request: { tool: "inspect_permission_error" } },
+        guidance("deployment_permission_error"),
+        { kind: "finish" },
+      ]).provider,
+      submission(fixture.input),
+      empty,
+      new AbortController().signal,
+      candidateProvider("deployment_permission_error"),
+    );
+    expect(turn.report.disposition).toBe("account_admin");
+    expect(turn.report.escalationSummary).toContain(
+      "no Cloudflare platform fault",
+    );
+  });
+
+  it("keeps abstention explicit and rejects oversized context before any Gemma call", async () => {
+    const classifier = candidateProvider(null);
+    const turn = await runAgentTurn(
+      scripted([inspect, { kind: "ask" }]).provider,
+      submission(input("unsupported-evaluation")),
+      empty,
+      new AbortController().signal,
+      classifier,
+    );
+    expect(turn.candidate).toMatchObject({ issueClass: null, abstained: true });
+    expect(turn.report.issueClass).toBe("unsupported");
+    classifier.classify.mockClear();
+    await expect(
+      runAgentTurn(
+        scripted([]).provider,
+        submission({
+          ...input(),
+          configuration: `{"extra":"${"x".repeat(13000)}"}`,
+        }),
+        empty,
+        new AbortController().signal,
+        classifier,
+      ),
+    ).rejects.toThrow("no history was silently discarded");
+    expect(classifier.classify).not.toHaveBeenCalled();
+  });
+
+  it("cancels a stalled Gemma query without starting Llama", async () => {
+    const controller = new AbortController();
+    let start!: () => void;
+    const ready = new Promise<void>((resolve) => {
+      start = resolve;
+    });
+    let querySignal: AbortSignal | undefined;
+    const model = scripted([]);
+    const pending = runAgentTurn(
+      model.provider,
+      submission(),
+      empty,
+      controller.signal,
+      {
+        async classify(_input, signal) {
+          querySignal = signal;
+          start();
+          return new Promise(() => {});
+        },
+      },
+    );
+    const rejected = expect(pending).rejects.toThrow("cancelled");
+    await ready;
+    controller.abort();
+    await rejected;
+    expect(querySignal?.aborted).toBe(true);
+    expect(model.contexts).toHaveLength(0);
+  });
   it("sends a bounded nonstreaming schema-constrained request through the AI binding", async () => {
     const run = vi
       .fn<ConversationBinding["run"]>()
@@ -66,7 +255,7 @@ describe("bounded evidence-backed agent", () => {
     );
   });
   it("lets the model select read-only tools but derives the fix from inspected evidence", async () => {
-    const { provider, contexts } = scripted([
+    const { provider, contexts, schemas } = scripted([
       inspect,
       compare,
       guidance("environment_config_mismatch"),
@@ -80,6 +269,11 @@ describe("bounded evidence-backed agent", () => {
     expect(turn.usage).toEqual({ promptTokens: 400, completionTokens: 80 });
     expect(turn.candidate.status).toBe("unavailable");
     expect(contexts[1]?.[1]?.content).toContain("parsed_configuration");
+    expect(JSON.stringify(schemas[0])).toContain("inspect_configuration");
+    expect(JSON.stringify(schemas[0])).not.toContain('"const":"ask"');
+    expect(JSON.stringify(schemas[1])).not.toContain('"const":"finish"');
+    expect(JSON.stringify(schemas[2])).not.toContain("compare_bindings");
+    expect(JSON.stringify(schemas[3])).toContain('"const":"finish"');
   });
 
   it("gathers evidence and reevaluates updated input with earlier questions in memory", async () => {

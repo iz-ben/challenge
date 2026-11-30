@@ -48,7 +48,7 @@ export interface EmbeddingBatch {
 }
 
 export interface EmbeddingProvider {
-  embed(inputs: string[]): Promise<EmbeddingBatch>;
+  embed(inputs: string[], signal?: AbortSignal): Promise<EmbeddingBatch>;
 }
 
 export function embeddingInput(input: DiagnosticInput): string {
@@ -138,13 +138,17 @@ export function decodeEmbeddingResponse(
 
 export function bindingEmbeddingProvider(ai: Ai): EmbeddingProvider {
   return {
-    async embed(inputs) {
+    async embed(inputs, signal) {
       validateEmbeddingInputs(inputs);
-      const response = await ai.run(embeddingModel, {
-        input: inputs,
-        dimensions: embeddingDimensions,
-        encoding_format: "float",
-      });
+      const response = await ai.run(
+        embeddingModel,
+        {
+          input: inputs,
+          dimensions: embeddingDimensions,
+          encoding_format: "float",
+        },
+        { signal },
+      );
       return decodeEmbeddingResponse(response, inputs.length);
     },
   };
@@ -157,13 +161,17 @@ export function restEmbeddingProvider(
 ): EmbeddingProvider {
   const client = workersAiRestClient(accountId, token, fetcher);
   return {
-    async embed(inputs) {
+    async embed(inputs, signal) {
       validateEmbeddingInputs(inputs);
-      const raw = await client.run(embeddingModel, {
-        input: inputs,
-        dimensions: embeddingDimensions,
-        encoding_format: "float",
-      });
+      const raw = await client.run(
+        embeddingModel,
+        {
+          input: inputs,
+          dimensions: embeddingDimensions,
+          encoding_format: "float",
+        },
+        signal,
+      );
       return decodeEmbeddingResponse(raw, inputs.length);
     },
   };

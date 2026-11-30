@@ -2,6 +2,7 @@ import { z } from "zod";
 import { agentActionSchema } from "./agent-schema";
 import { InputError } from "./errors";
 import { decodeWorkersAiJson } from "./workers-ai-json";
+import type { WorkersAiRestClient } from "./workers-ai-rest";
 
 export const conversationModel = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 export const maximumContextBytes = 12000;
@@ -17,6 +18,7 @@ export interface ConversationProvider {
   decide(
     messages: ConversationMessage[],
     signal: AbortSignal,
+    decisionSchema?: z.core.JSONSchema.JSONSchema,
   ): Promise<unknown>;
 }
 
@@ -44,23 +46,45 @@ export function bindingConversationProvider(
   ai: ConversationBinding,
 ): ConversationProvider {
   return {
-    async decide(messages, signal) {
-      validateConversationContext(messages);
+    async decide(messages, signal, decisionSchema) {
       return ai.run(
         conversationModel,
+        conversationRequest(messages, decisionSchema),
         {
-          messages,
-          max_tokens: maximumOutputTokens,
-          temperature: 0,
-          stream: false,
-          response_format: {
-            type: "json_schema",
-            json_schema: z.toJSONSchema(agentActionSchema),
-          },
+          signal,
         },
-        { signal },
       );
     },
+  };
+}
+
+function conversationRequest(
+  messages: ConversationMessage[],
+  decisionSchema?: z.core.JSONSchema.JSONSchema,
+) {
+  validateConversationContext(messages);
+  return {
+    messages,
+    max_tokens: maximumOutputTokens,
+    temperature: 0,
+    stream: false,
+    response_format: {
+      type: "json_schema" as const,
+      json_schema: decisionSchema ?? z.toJSONSchema(agentActionSchema),
+    },
+  };
+}
+
+export function restConversationProvider(
+  client: WorkersAiRestClient,
+): ConversationProvider {
+  return {
+    decide: (messages, signal, decisionSchema) =>
+      client.run(
+        conversationModel,
+        conversationRequest(messages, decisionSchema),
+        signal,
+      ),
   };
 }
 

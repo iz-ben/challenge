@@ -2,7 +2,7 @@
 
 This is a synthetic, reviewer-facing demo, not a customer support service. **EmbeddingGemma 2 is the selected demo classifier:** its conservative policy accepted four supported comparison cases correctly with no unsafe acceptances in that run. The tradeoff is frequent abstention, not broad troubleshooting coverage.
 
-The browser currently runs deterministic checks. The four Gemma examples below are **recorded classifier successes**, not completed live-agent flows or extra UI buttons. No new inference run or deployment is needed to review them.
+The browser currently runs deterministic checks. The four Gemma examples below now also passed the internal Gemma/Llama REST agent loop; they are not extra UI buttons or deployed browser flows. No new inference run or deployment is needed to review the committed results.
 
 ## Click-through scenarios available now
 
@@ -100,8 +100,36 @@ Gemma abstained on this unsupported build problem. Demonstrate an explicit unsup
 
 ## Review boundaries
 
+### Verified internal agent walkthroughs
+
+Version 3 completed the following real model/tool flows on 2026-11-30:
+
+| Scenario | Agent result | Read-only tools observed |
+| --- | --- | --- |
+| `cmp-01` | Missing binding; `needs_evidence` | Inspect configuration, compare bindings |
+| `cmp-07` | Environment mismatch; `needs_evidence` | Inspect configuration |
+| `cmp-15` | Permission issue; `account_admin` summary | Inspect configuration, inspect permissions, lookup guidance |
+| `cmp-16` | Permission issue; `needs_evidence` | Inspect configuration |
+| `cmp-23` | Gemma abstains; unsupported/`needs_evidence` | Inspect configuration |
+| `environment-reference` (staging button) | Environment mismatch; `developer_action` | Inspect configuration, compare bindings, lookup guidance |
+
+See [five completed scenarios](../evaluations/gemma-agent-demo-v3.json) and the separate [developer-action run](../evaluations/gemma-agent-demo-developer-action-v3.json). The staging example is a reference/training case, not independent accuracy evidence. Missing evidence remains a successful conservative outcome, not an invented fix.
+
+The [initial version-2 run](../evaluations/gemma-agent-demo-v2-failure.json) failed when Llama skipped mandatory checks. Version 3 uses per-step legal-action response schemas and retains server-side guards; failures were not hidden or repaired into successful results.
+
+Approved reproduction from the repository root:
+
+```sh
+npm run demo:evaluate
+npm run demo:evaluate -- --scenario=cmp-15
+```
+
+Use the separate account-scoped AI token described in [the plan](plan.md), never a customer credential. These commands incur inference usage, write ignored artifacts, and exit nonzero on failed named expectations. They do not deploy, enable public chat, or invoke customer APIs.
+
+The bundled index retains its original generation time (`2026-11-30T13:44:42.997Z`) and similarity threshold (`0.9618591687645981`, margin 0). It was independently generated before this milestone; it is not the exact separately generated comparison index. No vectors or thresholds were retuned for these agent walkthroughs.
+
 The comparison accepted the four cases above and abstained on the other 20. Its supported accuracy was 4/18; no model passed the original broad research gate. Selecting Gemma for a curated demo does **not** change those results, lower calibration thresholds, or turn known examples into fresh evaluation evidence.
 
 These inputs may be used for walkthroughs and future demo integration. Rerunning `npm run models:compare` is billable and still exits nonzero under the unchanged research gates; it is not required to open the current preview. The older Gemma evaluation also recorded an unsafe acceptance, so the result is not a universal safety guarantee.
 
-Before claiming a live AI demo, connect Gemma candidates and the bounded Llama loop, then verify these named scenarios end to end with visible uncertainty, memory, and read-only routing. Keep access/cost controls appropriate to the hosted demo; no customer-facing rollout is planned.
+The internal candidate/agent integration is now verified for these known scenarios. Before claiming a live AI demo, add hosted access/cost controls, connect the chat UI, and verify deployed inference, browser memory, reset, and read-only routing. No customer-facing rollout is planned.

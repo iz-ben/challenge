@@ -14,6 +14,7 @@
     "embeddings:generate": "tsx scripts/embeddings.ts generate",
     "embeddings:evaluate": "tsx scripts/embeddings.ts evaluate",
     "models:compare": "tsx scripts/compare-models.ts",
+    "demo:evaluate": "tsx scripts/evaluate-demo-agent.ts",
     "build": "wrangler deploy --env='' --dry-run --outdir dist",
     "deploy": "wrangler deploy --env=''",
     "check": "npm run typecheck && npm run lint && npm test && npm run build"

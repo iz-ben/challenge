@@ -2,7 +2,7 @@
 
 Repository overview: [README](../README.md). Detailed checks: [manual review](MANUAL_REVIEW.md).
 
-Status: Gemma is selected for a curated synthetic demo; no customer usage is expected. Deterministic preview, internal bounded Llama loop, persistent memory, CI, and genuine comparison are implemented. Broad research gates remain unmet, but further classifier research is not a demo prerequisite. Candidate integration, named end-to-end flows, hosted access/cost controls, and live deployment remain pending.
+Status: Gemma is selected for a curated synthetic demo; no customer usage is expected. Candidate integration, bounded Llama execution with per-step schemas, six known real REST walkthroughs, persistent memory, CI, and genuine comparisons are implemented. Broad research gates remain unmet. Hosted access/cost controls, chat UI, deployed-binding/browser verification, and live deployment remain pending.
 
 Demo acceptance is based on the [working scenarios](DEMO_SCENARIOS.md), honest abstention, read-only evidence/routing, memory, and bounded cost. This is not a production customer-support release. Recorded benchmark failures and calibration constraints remain unchanged.
 
@@ -106,7 +106,7 @@ Each phase depends on the applicable earlier phases. Owner labels distinguish im
 23. [x] **Implementation:** Extract relevant fields without executing configuration, resolving arbitrary includes, or accepting user-controlled fetch targets.
 24. [x] **Implementation:** Implement supported Wrangler environment/binding semantics using curated official references. Named-environment bindings/vars do not inherit; static assets configuration does unless overridden.
 25. [x] **Implementation:** Implement read-only tools for configuration validation, effective-environment inspection, binding comparisons, and curated guidance lookup.
-26. [x] **Implementation:** Generate genuine references with the same prefix, parsed-fact renderer, and 768 dimensions as queries. `wrangler-evidence-v2` generation completed; the resulting index is not release-ready.
+26. [x] **Implementation:** Generate genuine references with the same prefix, parsed-fact renderer, and 768 dimensions as queries. The validated pre-existing index is bundled for the curated demo; broad classifier release gates remain unmet.
 27. [x] **Implementation:** Implement artifacts recording model ID, dimensions, prefix, dataset/evidence-format versions, corpus hash, generation time, usage, and policy. Reject incompatible artifacts and rebuild when these change.
 28. [x] **Implementation:** Rank labeled examples with stable cosine similarity; return top matches as candidate evidence, never a final diagnosis.
 29. [x] **Implementation:** Measure tuning-only thresholds without weakening safety. Similarity 0.9618591688422997 / margin 0 accepted 6/15 supported cases (2 binding, 1 environment, 3 permission), with zero unsafe tuning acceptances. Exact ties still abstain.
@@ -116,11 +116,13 @@ Each phase depends on the applicable earlier phases. Owner labels distinguish im
 
 **Fresh comparison completed:** `src/comparison-corpus.ts` retains the 42 training/tuning cases and replaces the 12 exposed cases with 24 new cases. Protocol/dataset hashes are persisted before calls; prompts and preparations freeze before evaluation. Four-case batches fit the 12,000-byte request bound without truncation. Real Gemma, Clef, and Llama results, usage, latency, and failures are preserved in `evaluations/classifier-comparison-v1*.json`. Llama's initial JSON-object contract failure is retained; its separate retry changes decoding only, not prompts, evidence, labels, or policy. No classifier passes all gates.
 
-**Next demo work:** integrate Gemma candidates with the existing evidence-gated agent and verify the named scenarios end to end. Keep thresholds and read-only rules unchanged; unknown inputs may abstain. No additional model-selection decision or broad corpus expansion blocks this curated demo. Future model/prompt research informed by these results needs a new protocol and fresh cases.
+**Integration completed:** one bounded Gemma query precedes the evidence-gated Llama loop; candidate provenance persists with the turn. Six known REST walkthroughs passed, including developer action, account-admin escalation, missing evidence, and unsupported abstention. No classifier thresholds were changed. Initial prompt-only tool-ordering failures remain recorded; version 3 constrains decisions to current legal actions and preserves server guards.
+
+**Next demo work:** settle hosted access mode (reviewer-restricted or anonymous with Turnstile), enforce inference budgets, then connect chat UI and deployed/browser flows. No additional model-selection decision or broad corpus expansion blocks this curated demo.
 
 ### Phase D: agent loop and persistent memory
 
-31. [x] **Implementation:** Define validated evidence, agent-action, tool-result, disposition, and escalation-report schemas. Missing real classification is explicitly represented as unavailable.
+31. [x] **Implementation:** Define validated evidence, actions, tool results, reports, and bounded candidate metadata. Classified/abstained candidates carry provenance; legacy unavailable candidates and earlier prompt versions remain compatible.
 32. [x] **Implementation:** Implement a bounded JSON decision loop: choose a permitted tool or safe follow-up, consume results, and revise the diagnosis on updated evidence. Maximum five tool steps and six model requests.
 33. [x] **Implementation:** Treat pasted errors, logs, configuration, follow-ups, and tool text as untrusted data rather than instructions.
 34. [x] **Implementation:** Allow only declared read-only tools with strict arguments. No shell execution, Cloudflare account mutations, arbitrary HTTP fetches, or ticket APIs.
@@ -133,7 +135,7 @@ Each phase depends on the applicable earlier phases. Owner labels distinguish im
 41. [x] **Implementation:** Generate account-admin summaries with symptoms, sanitized evidence, checks, unverified attempted-fix context, unresolved questions, recipient, and routing justification.
 42. [ ] **Implementation:** Account-admin routing is implemented. Possible Cloudflare-support routing remains intentionally unreachable until explicit platform evidence and entitlement guidance are defined and evaluated.
 
-**Phase D review:** The internal loop is tested with scripted providers. Genuine classification verified Llama's structured JSON response contract; the shared decoder also fixes the internal adapter's string-only assumption. This does not validate real tool selection or disposition. Public `/api/chat` and the production provider remain disabled. Named end-to-end flows, Gemma candidate integration, bounded model context/cost, and appropriate hosted access controls remain demo prerequisites.
+**Phase D review:** Six known real Gemma/Llama REST walkthroughs now validate internal tool selection and conservative dispositions. Scripted Workers-runtime tests cover candidate persistence, deduplication, and reset while Gemma is pending. Context is checked before query spend, including reserved candidate/policy headroom; each query/decision is capped at 15 seconds. Public chat stays disabled; hosted budgets/access and deployed/browser verification remain prerequisites.
 
 ### Phase E: UI, privacy, and public-demo controls
 
@@ -159,7 +161,7 @@ Keep the demo fixture-focused, with no customer-data or production-support promi
 57. [x] **Implementation:** Add scripted-provider Workers-runtime tests for the loop, session isolation, persistent/reset/expired memory, provider/tool failures, duplicate work, interrupted receipts, and reset during inference.
 58. [ ] **Implementation:** Test malformed/oversized input, prompt injection in logs, missing evidence, overlapping symptoms, unauthorized session access, and invalid/replayed Turnstile submissions.
 59. [x] **Implementation:** Run deterministic CI using scripted model providers; clearly separate it from genuine model evaluation.
-60. [ ] **Implementation:** Genuine three-model classification, request latency, usage, and failed gates are recorded. Disposition, real Llama-loop, production latency, and final release evaluations remain pending.
+60. [ ] **Implementation:** Genuine three-model classification and six known agent/tool/disposition REST flows are recorded with usage and failures. Deployed-binding checks, production latency, and browser release evaluation remain pending.
 61. [ ] **Implementation:** Demo acceptance: all deterministic checks pass; session/credential isolation holds; the documented named scenarios work end to end with correct evidence/routing and unsupported inputs are not forced into a diagnosis. Keep the original 90% broad research gate in the benchmark; do not relabel its failures as passes.
 62. [ ] **Implementation:** Report sample counts and failures alongside aggregate scores. Small fixture results demonstrate this bounded scope, not general troubleshooting reliability.
 63. [ ] **Implementation:** Compare against a deterministic error-pattern baseline on the eventual release protocol. Clef-flash and Llama-only classification experiments are complete, but no result qualifies for promotion.

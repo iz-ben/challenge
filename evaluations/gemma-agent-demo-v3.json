@@ -1,0 +1,647 @@
+{
+  "startedAt": "2026-11-30T14:50:13.062Z",
+  "completedAt": "2026-11-30T14:50:35.029Z",
+  "promptVersion": "workers-triage-agent-v3",
+  "index": {
+    "corpusHash": "2ed3974564b3b2f507d979d7c61bd4e38a54bcf20a3fcc68b6b1fade2da503a7",
+    "generatedAt": "2026-11-30T13:44:42.997Z",
+    "policy": {
+      "minimumSimilarity": 0.9618591687645981,
+      "minimumMargin": 0
+    }
+  },
+  "results": [
+    {
+      "id": "cmp-01",
+      "status": "completed",
+      "expectedClass": "missing_binding",
+      "expectedDisposition": "needs_evidence",
+      "passed": true,
+      "turn": {
+        "id": "13ba0397-25f7-4a5d-97e2-c818105edc3d",
+        "input": {
+          "error": "REQUEST_CACHE is undefined. Code uses uppercase REQUEST_CACHE but the configured KV alias is request_cache.",
+          "configuration": "{\"kv_namespaces\":[{\"binding\":\"request_cache\",\"id\":\"REDACTED\"}]}",
+          "format": "jsonc",
+          "command": "wrangler deploy",
+          "wranglerVersion": "4",
+          "expectedBinding": "REQUEST_CACHE",
+          "permissionContext": "unknown"
+        },
+        "message": "",
+        "createdAt": "2026-11-30T14:50:17.361Z",
+        "report": {
+          "mode": "agent",
+          "issueClass": "missing_binding",
+          "disposition": "needs_evidence",
+          "title": "The expected binding is absent from the supplied supported configuration.",
+          "evidence": [
+            "Inspected top-level configuration.",
+            "REQUEST_CACHE is not among the declared supported bindings in top-level configuration."
+          ],
+          "questions": [
+            "Is this a configuration-defined binding, rather than a secret managed separately, and is the relevant configuration complete?"
+          ],
+          "steps": [],
+          "sources": [
+            "https://developers.cloudflare.com/workers/wrangler/environments/",
+            "https://developers.cloudflare.com/workers/runtime-apis/bindings/"
+          ],
+          "observations": [
+            {
+              "tool": "inspect_configuration",
+              "findings": [
+                "Selected environment: top level.",
+                "Selected environment exists: true.",
+                "Declared supported bindings: request_cache.",
+                "Uninspected binding groups: none."
+              ]
+            },
+            {
+              "tool": "compare_bindings",
+              "findings": [
+                "Expected binding: REQUEST_CACHE.",
+                "Declared in selected supported configuration: false.",
+                "Declared at top level: false.",
+                "Resource existence, deployed versions, and separately managed secrets were not verified."
+              ]
+            }
+          ],
+          "escalationSummary": null
+        },
+        "trace": [
+          {
+            "request": {
+              "tool": "inspect_configuration"
+            },
+            "result": {
+              "tool": "inspect_configuration",
+              "findings": [
+                "Selected environment: top level.",
+                "Selected environment exists: true.",
+                "Declared supported bindings: request_cache.",
+                "Uninspected binding groups: none."
+              ],
+              "sources": [
+                "https://developers.cloudflare.com/workers/wrangler/environments/",
+                "https://developers.cloudflare.com/workers/runtime-apis/bindings/"
+              ],
+              "provenance": "parsed_configuration"
+            },
+            "durationMs": 0
+          },
+          {
+            "request": {
+              "tool": "compare_bindings"
+            },
+            "result": {
+              "tool": "compare_bindings",
+              "findings": [
+                "Expected binding: REQUEST_CACHE.",
+                "Declared in selected supported configuration: false.",
+                "Declared at top level: false.",
+                "Resource existence, deployed versions, and separately managed secrets were not verified."
+              ],
+              "sources": [
+                "https://developers.cloudflare.com/workers/wrangler/environments/",
+                "https://developers.cloudflare.com/workers/runtime-apis/bindings/"
+              ],
+              "provenance": "parsed_configuration"
+            },
+            "durationMs": 1
+          }
+        ],
+        "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+        "promptVersion": "workers-triage-agent-v3",
+        "modelRequests": 3,
+        "usage": {
+          "promptTokens": 2612,
+          "completionTokens": 41
+        },
+        "candidate": {
+          "status": "classified",
+          "model": "@cf/google/embeddinggemma-2",
+          "diagnosticAuthority": "candidate-only",
+          "issueClass": "missing_binding",
+          "abstained": false,
+          "topSimilarity": 0.9700461081772969,
+          "classMargin": 0.0031762244583100063,
+          "matches": [
+            {
+              "id": "binding-reference",
+              "issueClass": "missing_binding",
+              "similarity": 0.9700461081772969
+            },
+            {
+              "id": "environment-reference",
+              "issueClass": "environment_config_mismatch",
+              "similarity": 0.9668698837189869
+            },
+            {
+              "id": "partial-kv-environment-list",
+              "issueClass": "environment_config_mismatch",
+              "similarity": 0.9500476632346382
+            }
+          ],
+          "promptTokens": 118,
+          "corpusHash": "2ed3974564b3b2f507d979d7c61bd4e38a54bcf20a3fcc68b6b1fade2da503a7",
+          "indexGeneratedAt": "2026-11-30T13:44:42.997Z"
+        }
+      }
+    },
+    {
+      "id": "cmp-07",
+      "status": "completed",
+      "expectedClass": "environment_config_mismatch",
+      "expectedDisposition": "needs_evidence",
+      "passed": true,
+      "turn": {
+        "id": "921ec3e0-6c97-43da-9dba-f6dfa4943d20",
+        "input": {
+          "error": "The deploy command requests QA; only the lowercase qa environment is configured in the supplied file.",
+          "configuration": "{\"env\":{\"qa\":{\"name\":\"qa-demo\"},\"production\":{\"name\":\"production-demo\"}}}",
+          "format": "jsonc",
+          "command": "wrangler deploy --env QA --config config/wrangler.jsonc",
+          "wranglerVersion": "4",
+          "expectedBinding": "",
+          "permissionContext": "unknown"
+        },
+        "message": "",
+        "createdAt": "2026-11-30T14:50:19.552Z",
+        "report": {
+          "mode": "agent",
+          "issueClass": "environment_config_mismatch",
+          "disposition": "needs_evidence",
+          "title": "The selected environment is not present in the supplied configuration.",
+          "evidence": [
+            "Inspected environment \"QA\".",
+            "No env.QA section was supplied."
+          ],
+          "questions": [
+            "Is this the complete configuration used by that command, including the file selected with --config?"
+          ],
+          "steps": [],
+          "sources": [
+            "https://developers.cloudflare.com/workers/wrangler/environments/",
+            "https://developers.cloudflare.com/workers/runtime-apis/bindings/"
+          ],
+          "observations": [
+            {
+              "tool": "inspect_configuration",
+              "findings": [
+                "Selected environment: QA.",
+                "Selected environment exists: false.",
+                "Declared supported bindings: none.",
+                "Uninspected binding groups: none."
+              ]
+            }
+          ],
+          "escalationSummary": null
+        },
+        "trace": [
+          {
+            "request": {
+              "tool": "inspect_configuration"
+            },
+            "result": {
+              "tool": "inspect_configuration",
+              "findings": [
+                "Selected environment: QA.",
+                "Selected environment exists: false.",
+                "Declared supported bindings: none.",
+                "Uninspected binding groups: none."
+              ],
+              "sources": [
+                "https://developers.cloudflare.com/workers/wrangler/environments/",
+                "https://developers.cloudflare.com/workers/runtime-apis/bindings/"
+              ],
+              "provenance": "parsed_configuration"
+            },
+            "durationMs": 1
+          }
+        ],
+        "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+        "promptVersion": "workers-triage-agent-v3",
+        "modelRequests": 2,
+        "usage": {
+          "promptTokens": 1657,
+          "completionTokens": 24
+        },
+        "candidate": {
+          "status": "classified",
+          "model": "@cf/google/embeddinggemma-2",
+          "diagnosticAuthority": "candidate-only",
+          "issueClass": "environment_config_mismatch",
+          "abstained": false,
+          "topSimilarity": 0.9817488895008705,
+          "classMargin": 0.031926283431619074,
+          "matches": [
+            {
+              "id": "unknown-qa-environment",
+              "issueClass": "environment_config_mismatch",
+              "similarity": 0.9817488895008705
+            },
+            {
+              "id": "environment-reference",
+              "issueClass": "environment_config_mismatch",
+              "similarity": 0.9498519828864103
+            },
+            {
+              "id": "binding-reference",
+              "issueClass": "missing_binding",
+              "similarity": 0.9498226060692514
+            }
+          ],
+          "promptTokens": 121,
+          "corpusHash": "2ed3974564b3b2f507d979d7c61bd4e38a54bcf20a3fcc68b6b1fade2da503a7",
+          "indexGeneratedAt": "2026-11-30T13:44:42.997Z"
+        }
+      }
+    },
+    {
+      "id": "cmp-15",
+      "status": "completed",
+      "expectedClass": "deployment_permission_error",
+      "expectedDisposition": "account_admin",
+      "passed": true,
+      "turn": {
+        "id": "343b84a2-b9ca-4bcb-bcdb-9b96bef36587",
+        "input": {
+          "error": "The Cloudflare deployment API rejects access. The account owner confirms the developer's account membership was removed.",
+          "configuration": "{\"name\":\"comparison-demo\"}",
+          "format": "jsonc",
+          "command": "wrangler deploy",
+          "wranglerVersion": "4",
+          "expectedBinding": "",
+          "permissionContext": "account_role"
+        },
+        "message": "",
+        "createdAt": "2026-11-30T14:50:29.152Z",
+        "report": {
+          "mode": "agent",
+          "issueClass": "deployment_permission_error",
+          "disposition": "account_admin",
+          "title": "The error indicates an authentication or permission problem.",
+          "evidence": [
+            "Inspected top-level configuration.",
+            "The redacted error contains a permission/authentication indicator.",
+            "The developer reports an account-role limitation."
+          ],
+          "questions": [],
+          "steps": [
+            "Ask the account administrator to verify access to the intended Worker/account and grant only the required role."
+          ],
+          "sources": [
+            "https://developers.cloudflare.com/workers/wrangler/environments/",
+            "https://developers.cloudflare.com/workers/runtime-apis/bindings/",
+            "https://developers.cloudflare.com/workers/authorization/workers/"
+          ],
+          "observations": [
+            {
+              "tool": "inspect_configuration",
+              "findings": [
+                "Selected environment: top level.",
+                "Selected environment exists: true.",
+                "Declared supported bindings: none.",
+                "Uninspected binding groups: none."
+              ]
+            },
+            {
+              "tool": "inspect_permission_error",
+              "findings": [
+                "Reported permission context: account_role.",
+                "Reported error codes: none recognized.",
+                "Authentication and account access were not queried; claims are user-reported."
+              ]
+            },
+            {
+              "tool": "lookup_guidance",
+              "findings": [
+                "Guidance, not observed evidence: Ask for authentication method and reported role/resource scope, never the credential value.",
+                "Guidance, not observed evidence: Existing-Worker updates need scoped Workers Editor; first creation needs Workers product Admin.",
+                "Guidance, not observed evidence: Changing Routes or Custom Domains additionally needs the appropriate zone permission.",
+                "Guidance, not observed evidence: Separate locally correctable authentication from administrator-controlled account access; an authorization failure alone does not establish a Cloudflare fault."
+              ]
+            }
+          ],
+          "escalationSummary": "Recipient: Account administrator\n\nIssue: The error indicates an authentication or permission problem.\n\nEvidence:\n- Inspected top-level configuration.\n- The redacted error contains a permission/authentication indicator.\n- The developer reports an account-role limitation.\n\nChecks:\n- inspect_configuration: Selected top-level configuration. Declared supported bindings: none.\n- inspect_permission_error: Account access was not queried; permission context is user-reported.\n- lookup_guidance: Guidance, not observed evidence: Ask for authentication method and reported role/resource scope, never the credential value. Guidance, not observed evidence: Existing-Worker updates need scoped Workers Editor; first creation needs Workers product Admin. Guidance, not observed evidence: Changing Routes or Custom Domains additionally needs the appropriate zone permission. Guidance, not observed evidence: Separate locally correctable authentication from administrator-controlled account access; an authorization failure alone does not establish a Cloudflare fault.\n\nAttempted fixes: none verified by this diagnostic run.\n\nUnresolved questions: Administrator must verify the reported access limitation.\n\nRouting reason: reported account-role limitation; no Cloudflare platform fault has been established."
+        },
+        "trace": [
+          {
+            "request": {
+              "tool": "inspect_configuration"
+            },
+            "result": {
+              "tool": "inspect_configuration",
+              "findings": [
+                "Selected environment: top level.",
+                "Selected environment exists: true.",
+                "Declared supported bindings: none.",
+                "Uninspected binding groups: none."
+              ],
+              "sources": [
+                "https://developers.cloudflare.com/workers/wrangler/environments/",
+                "https://developers.cloudflare.com/workers/runtime-apis/bindings/"
+              ],
+              "provenance": "parsed_configuration"
+            },
+            "durationMs": 0
+          },
+          {
+            "request": {
+              "tool": "inspect_permission_error"
+            },
+            "result": {
+              "tool": "inspect_permission_error",
+              "findings": [
+                "Reported permission context: account_role.",
+                "Reported error codes: none recognized.",
+                "Authentication and account access were not queried; claims are user-reported."
+              ],
+              "sources": [
+                "https://developers.cloudflare.com/workers/authorization/workers/"
+              ],
+              "provenance": "user_report"
+            },
+            "durationMs": 0
+          },
+          {
+            "request": {
+              "tool": "lookup_guidance",
+              "issueClass": "deployment_permission_error"
+            },
+            "result": {
+              "tool": "lookup_guidance",
+              "findings": [
+                "Guidance, not observed evidence: Ask for authentication method and reported role/resource scope, never the credential value.",
+                "Guidance, not observed evidence: Existing-Worker updates need scoped Workers Editor; first creation needs Workers product Admin.",
+                "Guidance, not observed evidence: Changing Routes or Custom Domains additionally needs the appropriate zone permission.",
+                "Guidance, not observed evidence: Separate locally correctable authentication from administrator-controlled account access; an authorization failure alone does not establish a Cloudflare fault."
+              ],
+              "sources": [
+                "https://developers.cloudflare.com/workers/authorization/workers/"
+              ],
+              "provenance": "curated_guidance"
+            },
+            "durationMs": 0
+          }
+        ],
+        "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+        "promptVersion": "workers-triage-agent-v3",
+        "modelRequests": 4,
+        "usage": {
+          "promptTokens": 3533,
+          "completionTokens": 69
+        },
+        "candidate": {
+          "status": "classified",
+          "model": "@cf/google/embeddinggemma-2",
+          "diagnosticAuthority": "candidate-only",
+          "issueClass": "deployment_permission_error",
+          "abstained": false,
+          "topSimilarity": 0.969943800432139,
+          "classMargin": 0.047510023889412945,
+          "matches": [
+            {
+              "id": "account-target-not-authorized",
+              "issueClass": "deployment_permission_error",
+              "similarity": 0.969943800432139
+            },
+            {
+              "id": "wrong-worker-scope",
+              "issueClass": "deployment_permission_error",
+              "similarity": 0.9547854813332797
+            },
+            {
+              "id": "permission-reference",
+              "issueClass": "deployment_permission_error",
+              "similarity": 0.9501944582328965
+            }
+          ],
+          "promptTokens": 116,
+          "corpusHash": "2ed3974564b3b2f507d979d7c61bd4e38a54bcf20a3fcc68b6b1fade2da503a7",
+          "indexGeneratedAt": "2026-11-30T13:44:42.997Z"
+        }
+      }
+    },
+    {
+      "id": "cmp-16",
+      "status": "completed",
+      "expectedClass": "deployment_permission_error",
+      "expectedDisposition": "needs_evidence",
+      "passed": true,
+      "turn": {
+        "id": "ed24a151-5922-43ad-81c9-409429e5df17",
+        "input": {
+          "error": "Creating a new Worker is forbidden by the Cloudflare API. This is first creation, not a version update; the reported token role is Editor.",
+          "configuration": "{\"name\":\"comparison-demo\"}",
+          "format": "jsonc",
+          "command": "wrangler deploy",
+          "wranglerVersion": "4",
+          "expectedBinding": "",
+          "permissionContext": "unknown"
+        },
+        "message": "",
+        "createdAt": "2026-11-30T14:50:32.357Z",
+        "report": {
+          "mode": "agent",
+          "issueClass": "deployment_permission_error",
+          "disposition": "needs_evidence",
+          "title": "The error indicates an authentication or permission problem.",
+          "evidence": [
+            "Inspected top-level configuration.",
+            "The redacted error contains a permission/authentication indicator."
+          ],
+          "questions": [
+            "Are you using OAuth or an account-owned API token, and what scope/role is reported for the intended account? Do not send the credential.",
+            "Is this the first creation of a Worker, or an update to an existing Worker?"
+          ],
+          "steps": [],
+          "sources": [
+            "https://developers.cloudflare.com/workers/wrangler/environments/",
+            "https://developers.cloudflare.com/workers/runtime-apis/bindings/",
+            "https://developers.cloudflare.com/workers/authorization/workers/"
+          ],
+          "observations": [
+            {
+              "tool": "inspect_configuration",
+              "findings": [
+                "Selected environment: top level.",
+                "Selected environment exists: true.",
+                "Declared supported bindings: none.",
+                "Uninspected binding groups: none."
+              ]
+            }
+          ],
+          "escalationSummary": null
+        },
+        "trace": [
+          {
+            "request": {
+              "tool": "inspect_configuration"
+            },
+            "result": {
+              "tool": "inspect_configuration",
+              "findings": [
+                "Selected environment: top level.",
+                "Selected environment exists: true.",
+                "Declared supported bindings: none.",
+                "Uninspected binding groups: none."
+              ],
+              "sources": [
+                "https://developers.cloudflare.com/workers/wrangler/environments/",
+                "https://developers.cloudflare.com/workers/runtime-apis/bindings/"
+              ],
+              "provenance": "parsed_configuration"
+            },
+            "durationMs": 0
+          }
+        ],
+        "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+        "promptVersion": "workers-triage-agent-v3",
+        "modelRequests": 2,
+        "usage": {
+          "promptTokens": 1692,
+          "completionTokens": 24
+        },
+        "candidate": {
+          "status": "classified",
+          "model": "@cf/google/embeddinggemma-2",
+          "diagnosticAuthority": "candidate-only",
+          "issueClass": "deployment_permission_error",
+          "abstained": false,
+          "topSimilarity": 0.9759097786424911,
+          "classMargin": 0.04616508340516767,
+          "matches": [
+            {
+              "id": "editor-cannot-create",
+              "issueClass": "deployment_permission_error",
+              "similarity": 0.9759097786424911
+            },
+            {
+              "id": "oauth-granular-authorization",
+              "issueClass": "deployment_permission_error",
+              "similarity": 0.9439969917645987
+            },
+            {
+              "id": "wrong-worker-scope",
+              "issueClass": "deployment_permission_error",
+              "similarity": 0.9408218646026394
+            }
+          ],
+          "promptTokens": 122,
+          "corpusHash": "2ed3974564b3b2f507d979d7c61bd4e38a54bcf20a3fcc68b6b1fade2da503a7",
+          "indexGeneratedAt": "2026-11-30T13:44:42.997Z"
+        }
+      }
+    },
+    {
+      "id": "cmp-23",
+      "status": "completed",
+      "expectedClass": "unsupported",
+      "expectedDisposition": "needs_evidence",
+      "passed": true,
+      "turn": {
+        "id": "2cb30e3a-8102-489d-8df2-5630f3faa42c",
+        "input": {
+          "error": "Build stopped: Could not resolve module 'demo-parser'. Compilation failed before uploading anything to Cloudflare.",
+          "configuration": "{\"name\":\"comparison-demo\"}",
+          "format": "jsonc",
+          "command": "wrangler deploy",
+          "wranglerVersion": "4",
+          "expectedBinding": "",
+          "permissionContext": "unknown"
+        },
+        "message": "",
+        "createdAt": "2026-11-30T14:50:35.028Z",
+        "report": {
+          "mode": "agent",
+          "issueClass": "unsupported",
+          "disposition": "needs_evidence",
+          "title": "The supplied evidence does not establish a supported failure.",
+          "evidence": ["Inspected top-level configuration."],
+          "questions": [
+            "Supply the exact first deployment error and Wrangler version. This tool only covers bindings, environment mismatches, and deployment permissions."
+          ],
+          "steps": [],
+          "sources": [
+            "https://developers.cloudflare.com/workers/wrangler/environments/",
+            "https://developers.cloudflare.com/workers/runtime-apis/bindings/"
+          ],
+          "observations": [
+            {
+              "tool": "inspect_configuration",
+              "findings": [
+                "Selected environment: top level.",
+                "Selected environment exists: true.",
+                "Declared supported bindings: none.",
+                "Uninspected binding groups: none."
+              ]
+            }
+          ],
+          "escalationSummary": null
+        },
+        "trace": [
+          {
+            "request": {
+              "tool": "inspect_configuration"
+            },
+            "result": {
+              "tool": "inspect_configuration",
+              "findings": [
+                "Selected environment: top level.",
+                "Selected environment exists: true.",
+                "Declared supported bindings: none.",
+                "Uninspected binding groups: none."
+              ],
+              "sources": [
+                "https://developers.cloudflare.com/workers/wrangler/environments/",
+                "https://developers.cloudflare.com/workers/runtime-apis/bindings/"
+              ],
+              "provenance": "parsed_configuration"
+            },
+            "durationMs": 0
+          }
+        ],
+        "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+        "promptVersion": "workers-triage-agent-v3",
+        "modelRequests": 2,
+        "usage": {
+          "promptTokens": 1612,
+          "completionTokens": 24
+        },
+        "candidate": {
+          "status": "classified",
+          "model": "@cf/google/embeddinggemma-2",
+          "diagnosticAuthority": "candidate-only",
+          "issueClass": null,
+          "abstained": true,
+          "topSimilarity": 0.9393603944863276,
+          "classMargin": 0.008465252714369154,
+          "matches": [
+            {
+              "id": "public-setting-alias",
+              "issueClass": "missing_binding",
+              "similarity": 0.9393603944863276
+            },
+            {
+              "id": "binding-reference",
+              "issueClass": "missing_binding",
+              "similarity": 0.9328043284120546
+            },
+            {
+              "id": "ai-alias-mismatch",
+              "issueClass": "missing_binding",
+              "similarity": 0.9320958071934237
+            }
+          ],
+          "promptTokens": 114,
+          "corpusHash": "2ed3974564b3b2f507d979d7c61bd4e38a54bcf20a3fcc68b6b1fade2da503a7",
+          "indexGeneratedAt": "2026-11-30T13:44:42.997Z"
+        }
+      }
+    }
+  ],
+  "demoGatePassed": true,
+  "limitation": "Known synthetic walkthroughs, not fresh held-out evaluation, customer readiness, deployed AI-binding validation, or browser evidence. Session persistence is separately tested in the Workers runtime."
+}

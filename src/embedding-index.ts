@@ -469,8 +469,9 @@ export async function classifyEvidence(
   provider: EmbeddingProvider,
   index: EmbeddingIndex,
   input: DiagnosticInput,
+  signal?: AbortSignal,
 ) {
-  const response = await provider.embed([embeddingInput(input)]);
+  const response = await provider.embed([embeddingInput(input)], signal);
   const vector = response.vectors[0];
   if (
     response.vectors.length !== 1 ||

@@ -2,12 +2,17 @@ import { DurableObject } from "cloudflare:workers";
 import { Lifecycle } from "agents/lifecycle";
 import { Scheduler } from "agents/schedules";
 import { runAgentTurn } from "./agent";
+import {
+  type CandidateProvider,
+  indexedCandidateProvider,
+} from "./agent-candidate";
 import { type AgentTurn, agentSubmissionSchema } from "./agent-schema";
 import {
   bindingConversationProvider,
   type ConversationProvider,
 } from "./conversation";
 import { diagnose } from "./diagnostics";
+import { bindingEmbeddingProvider } from "./embeddings";
 import { InputError } from "./errors";
 import { redact, sanitizeDiagnosticInput } from "./privacy";
 import type { DiagnosticInput, SessionState, SessionTurn } from "./schema";
@@ -81,9 +86,16 @@ export class TriageSession extends DurableObject<Env> {
   conversationProvider(): ConversationProvider {
     if (String(this.env.INFERENCE_ENABLED) !== "true" || !this.env.AI)
       throw new InputError(
-        "Agent inference is disabled until production controls and release gates are complete.",
+        "Agent inference is disabled until hosted demo access and inference-cost controls are ready.",
       );
     return bindingConversationProvider(this.env.AI);
+  }
+
+  candidateProvider(): CandidateProvider | undefined {
+    if (String(this.env.INFERENCE_ENABLED) !== "true") return undefined;
+    if (!this.env.AI)
+      throw new InputError("Gemma inference requires the AI binding.");
+    return indexedCandidateProvider(bindingEmbeddingProvider(this.env.AI));
   }
 
   async chat(
@@ -147,6 +159,7 @@ export class TriageSession extends DurableObject<Env> {
       | {
           state: SessionState;
           provider: ConversationProvider;
+          candidateProvider: CandidateProvider | undefined;
           operation: string;
         }
     >(async () => {
@@ -189,13 +202,14 @@ export class TriageSession extends DurableObject<Env> {
         };
       try {
         const provider = this.conversationProvider();
+        const candidateProvider = this.candidateProvider();
         const operation = crypto.randomUUID();
         await this.saveState(state);
         await this.ctx.storage.put("agentReceipts", [
           ...receipts,
           { id: submission.id, signature, operation, status: "pending" },
         ]);
-        return { state, provider, operation };
+        return { state, provider, candidateProvider, operation };
       } catch (error) {
         if (error instanceof InputError) return { error: error.message };
         throw error;
@@ -212,6 +226,7 @@ export class TriageSession extends DurableObject<Env> {
         submission,
         prepared.state,
         signal,
+        prepared.candidateProvider,
       );
       return await this.ctx.blockConcurrencyWhile(async () => {
         const state = await this.readState();

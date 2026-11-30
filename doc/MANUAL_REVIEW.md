@@ -2,9 +2,22 @@
 
 Run commands from the repository root; code and artifact paths below are relative to it. See the [delivery plan](plan.md) for account setup.
 
-The current milestone is **Fresh classifier-comparison review** below. Earlier milestone instructions remain for reproducibility.
+The current milestone is **Gemma agent-integration review** below. Earlier milestone instructions remain for reproducibility.
 
-Gemma is selected for a curated synthetic demo, with no customer usage expected. Start with [working scenarios](DEMO_SCENARIOS.md). Historical broad research gates remain unmet; their failures are preserved, not a reason to postpone documenting the demo. Live AI integration and deployment are still unclaimed.
+Gemma is selected for a curated synthetic demo, with no customer usage expected. Six known internal REST agent flows passed; public chat/deployment remain unfinished. Historical broad research failures are preserved, not silently relabeled as passes.
+
+## Gemma agent-integration review
+
+1. Compare `feat/gemma-agent-integration` against merged `main`. Run `npm run check`, then `npm run types` and verify generated declarations are unchanged. Focused checks: `npm test -- tests/agent.test.ts tests/agent-session.test.ts tests/embeddings.test.ts tests/embedding-index.test.ts`. No credentials or paid inference belong in CI.
+2. Inspect `src/data/demo-embedding-index.json` and `loadDemoIndex`. This is the previously generated genuine 21-reference index, not oracle vectors. Corpus/model/renderer/dimensions, reference identities, and safe tuning counts must validate. Its timestamp/threshold differs slightly from the separately generated comparison policy; the new agent reports must match this bundled artifact. Do not rewrite earlier reports or retune it.
+3. Trace `agent-candidate.ts`, `classifyEvidence`, and `bounded-inference.ts`. Only one query runs per attempted integrated turn. Redaction and context preflight precede inference; candidate metadata is capped at 2,048 bytes and context reserves 4,096 bytes for candidate/policy growth. Signals reach both binding/REST requests; timeout/reset stops further decisions and late persistence, but cannot guarantee cancelled-provider billing stops. No vectors enter session state.
+4. Review `diagnose`'s optional server-supplied candidate hint. It only helps recognize the demonstrated undefined-alias or explicit Cloudflare deployment-API access wording. It does not bypass mixed symptoms, parsed alias/environment facts, reported permission context, or missing evidence. Abstention/disagreement removes actionable steps/escalation until confirmed; a candidate cannot establish a Cloudflare fault.
+5. Inspect the version-3 decision schema and runtime guards. The first permitted action is configuration inspection. Later schemas expose only relevant, unfinished tools; matching guidance/required checks precede finish. Ask requires an unresolved server question. A provider ignoring the schema still cannot execute repeated/inapplicable tools or fabricate fixes, URLs, credentials, or ticket actions.
+6. Trace `TriageSession`: provider/index work runs outside `blockConcurrencyWhile`. Receipts reserve before inference, completed/concurrent retries reuse the candidate and turn, failed/interrupted attempts are not blindly replayed, and ten attempts remain the cap. Test reset during the **Gemma** stage: no Llama call or restored turn. Legacy unavailable candidates and prompt versions remain readable.
+7. Review `evaluations/gemma-agent-demo-v2-failure.json` before the v3 success files. The first real attempt skipped required checks and failed. Five v3 scenarios and the separate developer-action reference all passed expected class/disposition; verify tools and account-admin summary individually. These known/reference examples are demonstrations, not fresh held-out accuracy or deployed/browser evidence.
+8. For approved billable reproduction, load the separate AI credentials and run `npm run demo:evaluate`. To isolate a registered input, use `npm run demo:evaluate -- --scenario=environment-reference` or `--scenario=cmp-15`; subset output uses a separate filename. Failed expectations must exit nonzero while preserving an honest ignored artifact. Missing credentials must fail before inference/output.
+9. Run the existing local fixture UI, reload, and delete the session. It must remain explicitly deterministic, and `/api/chat` must remain 503. Do not flip `INFERENCE_ENABLED`, add customer credentials, or deploy for this milestone. The real REST CLI is a private review path, not a public inference bypass.
+10. Inspect metadata-only logs and accounting: candidate and tool/model events share the turn ID; candidate token usage is separate from Llama prompt/completion usage. Unknown usage stays `null`; failure/provider bodies and credentials must not appear. Access mode, global budgets, live chat UI, and deployment remain next work.
 
 ## Fresh classifier-comparison review
 

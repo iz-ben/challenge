@@ -1,0 +1,184 @@
+{
+  "startedAt": "2026-11-30T14:53:10.558Z",
+  "completedAt": "2026-11-30T14:53:18.092Z",
+  "promptVersion": "workers-triage-agent-v3",
+  "index": {
+    "corpusHash": "2ed3974564b3b2f507d979d7c61bd4e38a54bcf20a3fcc68b6b1fade2da503a7",
+    "generatedAt": "2026-11-30T13:44:42.997Z",
+    "policy": {
+      "minimumSimilarity": 0.9618591687645981,
+      "minimumMargin": 0
+    }
+  },
+  "results": [
+    {
+      "id": "environment-reference",
+      "status": "completed",
+      "expectedClass": "environment_config_mismatch",
+      "expectedDisposition": "developer_action",
+      "passed": true,
+      "turn": {
+        "id": "77378714-e246-486c-bc00-5383d2f698bd",
+        "input": {
+          "error": "The CACHE binding is undefined.",
+          "configuration": "{\"name\":\"demo\",\"kv_namespaces\":[{\"binding\":\"CACHE\",\"id\":\"REDACTED\"}],\"env\":{\"staging\":{}}}",
+          "format": "jsonc",
+          "command": "wrangler deploy --env staging",
+          "wranglerVersion": "4",
+          "expectedBinding": "CACHE",
+          "permissionContext": "unknown"
+        },
+        "message": "",
+        "createdAt": "2026-11-30T14:53:18.089Z",
+        "report": {
+          "mode": "agent",
+          "issueClass": "environment_config_mismatch",
+          "disposition": "developer_action",
+          "title": "The binding is declared at the top level but not in the selected environment.",
+          "evidence": [
+            "Inspected environment \"staging\".",
+            "CACHE appears at the top level but not in environment \"staging\"."
+          ],
+          "questions": [],
+          "steps": [
+            "Check the intended declaration of CACHE in environment \"staging\", including binding-specific inheritance or override rules."
+          ],
+          "sources": [
+            "https://developers.cloudflare.com/workers/wrangler/environments/",
+            "https://developers.cloudflare.com/workers/runtime-apis/bindings/"
+          ],
+          "observations": [
+            {
+              "tool": "inspect_configuration",
+              "findings": [
+                "Selected environment: staging.",
+                "Selected environment exists: true.",
+                "Declared supported bindings: none.",
+                "Uninspected binding groups: none."
+              ]
+            },
+            {
+              "tool": "compare_bindings",
+              "findings": [
+                "Expected binding: CACHE.",
+                "Declared in selected supported configuration: false.",
+                "Declared at top level: true.",
+                "Resource existence, deployed versions, and separately managed secrets were not verified."
+              ]
+            },
+            {
+              "tool": "lookup_guidance",
+              "findings": [
+                "Guidance, not observed evidence: Confirm the literal --env/-e selection and the configuration file used by deployment.",
+                "Guidance, not observed evidence: KV, R2, D1, service, Durable Object, queue, and AI bindings and vars must be declared in each named environment.",
+                "Guidance, not observed evidence: Static assets settings inherit from the top level unless the named environment overrides the assets configuration.",
+                "Guidance, not observed evidence: Do not change account resources to fix a configuration mismatch without confirming the intended environment."
+              ]
+            }
+          ],
+          "escalationSummary": null
+        },
+        "trace": [
+          {
+            "request": {
+              "tool": "inspect_configuration"
+            },
+            "result": {
+              "tool": "inspect_configuration",
+              "findings": [
+                "Selected environment: staging.",
+                "Selected environment exists: true.",
+                "Declared supported bindings: none.",
+                "Uninspected binding groups: none."
+              ],
+              "sources": [
+                "https://developers.cloudflare.com/workers/wrangler/environments/",
+                "https://developers.cloudflare.com/workers/runtime-apis/bindings/"
+              ],
+              "provenance": "parsed_configuration"
+            },
+            "durationMs": 1
+          },
+          {
+            "request": {
+              "tool": "compare_bindings"
+            },
+            "result": {
+              "tool": "compare_bindings",
+              "findings": [
+                "Expected binding: CACHE.",
+                "Declared in selected supported configuration: false.",
+                "Declared at top level: true.",
+                "Resource existence, deployed versions, and separately managed secrets were not verified."
+              ],
+              "sources": [
+                "https://developers.cloudflare.com/workers/wrangler/environments/",
+                "https://developers.cloudflare.com/workers/runtime-apis/bindings/"
+              ],
+              "provenance": "parsed_configuration"
+            },
+            "durationMs": 1
+          },
+          {
+            "request": {
+              "tool": "lookup_guidance",
+              "issueClass": "environment_config_mismatch"
+            },
+            "result": {
+              "tool": "lookup_guidance",
+              "findings": [
+                "Guidance, not observed evidence: Confirm the literal --env/-e selection and the configuration file used by deployment.",
+                "Guidance, not observed evidence: KV, R2, D1, service, Durable Object, queue, and AI bindings and vars must be declared in each named environment.",
+                "Guidance, not observed evidence: Static assets settings inherit from the top level unless the named environment overrides the assets configuration.",
+                "Guidance, not observed evidence: Do not change account resources to fix a configuration mismatch without confirming the intended environment."
+              ],
+              "sources": [
+                "https://developers.cloudflare.com/workers/wrangler/environments/"
+              ],
+              "provenance": "curated_guidance"
+            },
+            "durationMs": 0
+          }
+        ],
+        "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+        "promptVersion": "workers-triage-agent-v3",
+        "modelRequests": 4,
+        "usage": {
+          "promptTokens": 3651,
+          "completionTokens": 69
+        },
+        "candidate": {
+          "status": "classified",
+          "model": "@cf/google/embeddinggemma-2",
+          "diagnosticAuthority": "candidate-only",
+          "issueClass": "environment_config_mismatch",
+          "abstained": false,
+          "topSimilarity": 0.9999785874608456,
+          "classMargin": 0.005842211250301266,
+          "matches": [
+            {
+              "id": "environment-reference",
+              "issueClass": "environment_config_mismatch",
+              "similarity": 0.9999785874608456
+            },
+            {
+              "id": "binding-reference",
+              "issueClass": "missing_binding",
+              "similarity": 0.9941363762105443
+            },
+            {
+              "id": "partial-kv-environment-list",
+              "issueClass": "environment_config_mismatch",
+              "similarity": 0.9685842867733345
+            }
+          ],
+          "promptTokens": 100,
+          "corpusHash": "2ed3974564b3b2f507d979d7c61bd4e38a54bcf20a3fcc68b6b1fade2da503a7",
+          "indexGeneratedAt": "2026-11-30T13:44:42.997Z"
+        }
+      }
+    }
+  ],
+  "demoGatePassed": true,
+  "limitation": "Known synthetic walkthroughs, not fresh held-out evaluation, customer readiness, deployed AI-binding validation, or browser evidence. Session persistence is separately tested in the Workers runtime."
+}
