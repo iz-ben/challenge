@@ -4,12 +4,14 @@ import {
   embeddingDimensions,
   embeddingModel,
 } from "./classifier";
+import { inspectConfiguration } from "./configuration";
 import { InputError } from "./errors";
-import { redact } from "./privacy";
+import { sanitizeDiagnosticInput } from "./privacy";
 import type { DiagnosticInput } from "./schema";
 
 export const maximumEmbeddingInputBytes = 8192;
 export const maximumEmbeddingBatchSize = 16;
+export const evidenceFormatVersion = "wrangler-evidence-v2";
 
 export const embeddingVectorSchema = z
   .array(z.number().finite())
@@ -49,17 +51,32 @@ export interface EmbeddingProvider {
 }
 
 export function embeddingInput(input: DiagnosticInput): string {
+  const clean = sanitizeDiagnosticInput(input);
+  if (
+    new TextEncoder().encode(JSON.stringify(clean)).byteLength >
+    maximumEmbeddingInputBytes
+  )
+    throw new InputError(
+      "Embedding evidence exceeds the conservative 8,192-byte input budget. Supply a smaller relevant configuration; nothing is silently truncated.",
+    );
+  const inspection = inspectConfiguration(clean);
+  const expected = clean.expectedBinding;
   const text =
     classificationPrefix +
-    JSON.stringify({
-      error: redact(input.error),
-      configuration: redact(input.configuration),
-      format: input.format,
-      command: redact(input.command),
-      wranglerVersion: redact(input.wranglerVersion),
-      expectedBinding: redact(input.expectedBinding),
-      permissionContext: input.permissionContext,
-    });
+    [
+      `Deployment error: ${clean.error}`,
+      `Deployment command: ${clean.command || "not supplied"}`,
+      `Wrangler version: ${clean.wranglerVersion || "not supplied"}`,
+      `Selected environment: ${inspection.environment ?? "top-level"}`,
+      `Selected environment declaration: ${inspection.environmentExists ? "present" : "absent"}`,
+      `Expected binding alias: ${expected || "not supplied"}`,
+      `Expected alias in selected configuration: ${expected ? (inspection.bindings.includes(expected) ? "present" : "absent") : "not supplied"}`,
+      `Expected alias at top level: ${expected ? (inspection.topLevelBindings.includes(expected) ? "present" : "absent") : "not supplied"}`,
+      `Selected supported aliases: ${inspection.bindings.join(", ") || "none"}`,
+      `Top-level supported aliases: ${inspection.topLevelBindings.join(", ") || "none"}`,
+      `Uninspected binding groups: ${inspection.unknownBindingGroups.join(", ") || "none"}`,
+      `User-reported permission context: ${clean.permissionContext}`,
+    ].join("\n");
   if (new TextEncoder().encode(text).byteLength > maximumEmbeddingInputBytes)
     throw new InputError(
       "Embedding evidence exceeds the conservative 8,192-byte input budget. Supply a smaller relevant configuration; nothing is silently truncated.",

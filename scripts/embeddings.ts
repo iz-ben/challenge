@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { corpusCases } from "../src/corpus";
 import {
   buildEmbeddingIndex,
+  CalibrationError,
   evaluateEmbeddingIndex,
 } from "../src/embedding-index";
 import { restEmbeddingProvider } from "../src/embeddings";
@@ -39,7 +40,45 @@ async function main() {
     process.env.CLOUDFLARE_AI_TOKEN ?? "",
   );
   if (command === "generate") {
-    const index = await buildEmbeddingIndex(provider, corpusCases);
+    let index: Awaited<ReturnType<typeof buildEmbeddingIndex>>;
+    try {
+      index = await buildEmbeddingIndex(provider, corpusCases);
+    } catch (error) {
+      if (!(error instanceof CalibrationError)) throw error;
+      const path = resolve(
+        artifactDirectory,
+        "embedding-calibration-failure.json",
+      );
+      try {
+        await saveArtifact(path, {
+          status: "failed",
+          ...error.generation,
+          diagnostics: error.diagnostics,
+          limitation:
+            "Tuning diagnostics only. Partial policies are not deployable; no index was generated and evaluation cases were not embedded.",
+        });
+      } catch (writeError) {
+        throw new InputError(
+          `${error.message} The diagnostic report could not be saved (${writeError instanceof Error ? writeError.name : "unknown error"}); no index was written.`,
+        );
+      }
+      console.error(
+        JSON.stringify(
+          {
+            event: "embedding_calibration_failed",
+            path,
+            unambiguousCorrectByClass:
+              error.diagnostics.unambiguousCorrectByClass,
+            uncoveredClasses:
+              error.diagnostics.bestSafePartial?.uncoveredClasses ?? null,
+            indexWritten: false,
+          },
+          null,
+          2,
+        ),
+      );
+      throw error;
+    }
     await saveArtifact(indexPath, index);
     console.log(
       JSON.stringify(
