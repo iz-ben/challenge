@@ -1,0 +1,53 @@
+# AI-assisted development prompt history
+
+Scope: verbatim user prompts beginning with the agreed project-planning cutoff. Earlier discussion is excluded. No prompt text below has been rewritten or redacted.
+
+Tool: GitHub Copilot CLI. This is a prompt-only record; assistant responses and tool output require the reviewed final session export. It is not a claim that the assignment transcript is complete.
+
+## 1. Project planning
+
+```text
+Planning  a Workers deployment troubleshooting agent. A developer pastes a deployment error and a redacted Wrangler configuration. Agent gathers missing evidence, diagnoses a small set of supported failures, and recommends either a developer-actionable fix or escalation. Use embeddedinggemma2 to classify the issues. If a more suitable cloudflare llm exists provide me with a side by side tabulated pros and cons. Start with three failure classes: missing bindings, environment/configuration mismatches, and deployment permission errors. Keep it read-only, use sanitized fixtures, and generate an escalation summary rather than filing real support tickets. Escalation should distinguish account-admin help from possible Cloudflare support involvement
+```
+
+## 2. Delivery plan
+
+```text
+create the plan.md. ITemize all steps to achive live status including configuration changes i need to make on cloudflare including least privilege token settings required
+```
+
+## 3. Observability
+
+```text
+add observability as part of the plan. keep it tight
+```
+
+## 4. Budget estimate
+
+```text
+estimate the budget to keep this project up for a month
+```
+
+## 5. Permission correction
+
+```text
+Workers Scripts is marked as legacy. identify the up to date permission for our setup
+```
+
+## 6. CI/CD planning
+
+```text
+include cicd in the planning. github actions for deploying updates on commit to main.
+```
+
+## 7. Manual deployment
+
+```text
+manual deployment triger instead of auto
+```
+
+## 8. Implementation
+
+```text
+start implemntation
+```
