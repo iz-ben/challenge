@@ -189,3 +189,17 @@ https://github.com/iz-ben/challenge/actions/runs/46464927726
 ```
 
 The user confirmed production approval, then corrected the credential after the first authentication failure and approved the retry through decision forms. The full reviewed session export remains required for the exact form interactions and assistant/tool history.
+
+## 25. Real Turnstile configuration after protected release receipt merge
+
+```text
+next
+```
+
+The setup form confirmed bootstrap-token revocation/removal and storage of `TURNSTILE_SECRET_KEY` as a Worker secret. No private value was supplied.
+
+User-supplied public sitekey:
+
+```text
+0x4AAAAAAGZ7n5dRtuaL-dHj
+```

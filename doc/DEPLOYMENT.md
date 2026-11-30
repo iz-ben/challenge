@@ -1,6 +1,18 @@
 # Manual production releases
 
-The disabled-inference **CLI bootstrap and protected GitHub release succeeded**. Required-reviewer approval and an explicit main-only environment policy were independently verified, and the approval gate was observed. The user-designated per-Worker Editor credential successfully deployed after a secret correction; its actual scope/expiry was not inspected. Revoke temporary bootstrap access now. The workflow forces inference disabled; genuine widget/model checks and release browser/observability gates remain separate work.
+The disabled-inference **CLI bootstrap and protected GitHub release succeeded**. Required-reviewer approval and an explicit main-only environment policy were independently verified, and the approval gate was observed. The user-designated per-Worker Editor credential successfully deployed after a secret correction; its actual scope/expiry was not inspected. The user subsequently confirmed bootstrap revocation/removal from local configuration. The workflow forces inference disabled; genuine widget/model checks and release browser/observability gates remain separate work.
+
+## Real Turnstile configuration (not yet deployed)
+
+Production `wrangler.jsonc` now sets public sitekey `0x4AAAAAAGZ7n5dRtuaL-dHj` and exact hostname `workers-triage.leobenkim.workers.dev`. These values are public, not credentials. The local environment intentionally retains empty widget configuration and no AI binding. `INFERENCE_ENABLED` remains false in both environments.
+
+The user confirmed the private `TURNSTILE_SECRET_KEY` was stored directly as a Worker secret. Its value was not requested, read, logged, or committed. The Managed widget's dashboard hostname allowlist, key/secret match, and actual Siteverify success have not been independently checked.
+
+Merge the configuration PR, then dispatch/approve the existing production workflow on main. Wrangler preserves the existing secret while deploying public source variables. Do not replace the production token with bootstrap access or add Turnstile-management permissions. The release health check still verifies only exact revision and disabled inference.
+
+After deployment, the cookie-owned `/api/session/challenge` should return the configured public sitekey/hostname, action `triage-session`, and a fresh `cData` nonce, not a 503 configuration error. Creating a disposable session, reading that metadata, then deleting the session makes no AI or Siteverify calls. Follow the [manual review](MANUAL_REVIEW.md#real-turnstile-configuration-review).
+
+The standard UI intentionally keeps agent mode disabled while inference is false, so this configuration milestone cannot itself prove the real widget/browser flow. Do not enable public inference just to render a widget. Controlled real-widget verification, separately approved deployed-model checks, and browser/observability release gates remain pending.
 
 ## Protected release receipt (2026-11-30)
 
@@ -17,7 +29,7 @@ The disabled-inference **CLI bootstrap and protected GitHub release succeeded**.
 
 Attempt 1 passed checks and current-main preflight, then failed before upload at the Worker service API with authentication code `10000`; Wrangler's account diagnostic also returned invalid-token code `9109`. The bootstrap revision remained healthy with inference disabled. The user corrected/re-saved the production credential and approved the retry. Attempt 2 completed checks, deployment, and no-AI health verification successfully. The exact secret-entry issue was not inspected; no permission broadening was requested, and credential values were never included in the repository.
 
-The GitHub CLI remained unauthenticated: the user dispatched/approved the workflow in GitHub; public run/job metadata, masked logs, environment policies, and independent health were used for verification. This proves an approved production update using the configured credential, not independently audited least-privilege scope. Bootstrap revocation is still user work. Main required-CI branch protection and the absence of competing Workers Builds were not independently inspected.
+The GitHub CLI remained unauthenticated: the user dispatched/approved the workflow in GitHub; public run/job metadata, masked logs, environment policies, and independent health were used for verification. This proves an approved production update using the configured credential, not independently audited least-privilege scope. Bootstrap revocation was pending at release time; the user confirmed it in the later widget setup. Main required-CI branch protection and the absence of competing Workers Builds were not independently inspected.
 
 No model or Siteverify call was made by the release/smoke path. The earlier deterministic persistence/reset evidence is in the bootstrap receipt below. Non-main rejection, stale-run skipping, simultaneous release serialization, code rollback, real Turnstile, deployed AI, enabled browser flows, and observability notifications have not been deliberately exercised against production. The full CI/CD and AI release gates must not be presented as complete. This later documentation commit is not the deployed application revision.
 

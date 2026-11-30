@@ -2,9 +2,19 @@
 
 Run commands from the repository root; code and artifact paths below are relative to it. See the [delivery plan](plan.md) for account setup.
 
-The current milestone is **Protected release verification review** below. Earlier milestone instructions remain for reproducibility.
+The current milestone is **Real Turnstile configuration review** below. Earlier milestone instructions remain for reproducibility.
 
 Gemma is selected for a curated synthetic demo, with no customer usage expected. Six known REST agent flows passed. The disabled-inference CLI bootstrap, basic genuine HTTPS/session checks, and first reviewer-approved GitHub release passed; real-widget/deployed-inference checks remain unfinished. Historical research and initial release failures are preserved.
+
+## Real Turnstile configuration review
+
+1. Compare `feat/real-turnstile-config` against merged `main`. Production public variables change to sitekey `0x4AAAAAAGZ7n5dRtuaL-dHj` and hostname `workers-triage.leobenkim.workers.dev`; generated types reflect the production/local union. No private secret, token, AI flag, budget, migration, model index/policy, or recorded evaluation should change.
+2. Keep the local environment's sitekey/hostname empty, AI binding absent, and inference false. Run `npm run types`, `npm run typecheck`, `npm run lint`, `npm test -- tests/demo-controls.test.ts tests/worker.test.ts`, and `npm run build`. Type regeneration must be stable. Checks remain credential-free and must not contact Siteverify or either model.
+3. Confirm in the Turnstile dashboard that the supplied widget is Managed and restricted to the exact hostname, and that the matching private secret is stored on the Worker as `TURNSTILE_SECRET_KEY`. Do not paste, print, export, or commit it. The user confirmed storage and bootstrap-token revocation; those dashboard operations were not independently inspected.
+4. After merge, use the protected manual production workflow on `main`, approve its deployment, and inspect its revision/health receipt. Do not deploy the branch directly or enable inference. Ordinary Wrangler deployment preserves the existing secret while applying these public variables.
+5. After that release, open DevTools only on the exact preview origin. A disposable metadata check can use `await fetch("/api/session", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })`, then `await fetch("/api/session/challenge")`. Expect 201 then 200; inspect public sitekey/hostname/action and a fresh nonce in the Network response. Finish with `await fetch("/api/session", { method: "DELETE" })`. Do not copy cookies/nonces into chat. This does not call Siteverify or AI.
+6. If challenge returns 503, inspect secret presence, exact name, and configuration without logging values; a stored secret alone does not establish a correct key pair. A request on any hostname other than the configured one must remain rejected. Do not weaken hostname/action/nonce/freshness checks or switch to dummy keys.
+7. Agent mode must remain unavailable while inference is false. Preview must not load the real widget. Therefore metadata success is not a genuine widget solve, verification grant, or deployed-model/browser result. Controlled widget verification and separately approved model checks are next release gates, not completed by this configuration PR.
 
 ## Protected release verification review
 
