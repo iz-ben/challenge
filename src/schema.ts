@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { AgentTurn } from "./agent-schema";
 
 export const issueClassSchema = z.enum([
   "missing_binding",
@@ -47,7 +48,7 @@ export interface ToolObservation {
 }
 
 export interface DiagnosticReport {
-  mode: "deterministic";
+  mode: "deterministic" | "agent";
   issueClass: IssueClass | "unsupported";
   disposition: Disposition;
   title: string;
@@ -68,5 +69,6 @@ export interface SessionTurn {
 
 export interface SessionState {
   turns: SessionTurn[];
+  agentTurns?: AgentTurn[];
   expiresAt: number;
 }
