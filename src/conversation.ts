@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { agentActionSchema } from "./agent-schema";
 import { InputError } from "./errors";
+import { decodeWorkersAiJson } from "./workers-ai-json";
 
 export const conversationModel = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 export const maximumContextBytes = 12000;
@@ -63,44 +64,16 @@ export function bindingConversationProvider(
   };
 }
 
-const responseSchema = z
-  .object({
-    response: z.string(),
-    usage: z
-      .object({
-        prompt_tokens: z.number().int().nonnegative().optional(),
-        completion_tokens: z.number().int().nonnegative().optional(),
-      })
-      .loose()
-      .optional(),
-  })
-  .loose();
-
 export function decodeConversationResponse(raw: unknown) {
-  const parsed = responseSchema.safeParse(raw);
-  if (
-    !parsed.success ||
-    new TextEncoder().encode(parsed.data.response).byteLength > 4096
-  )
-    throw new InputError(
-      "Workers AI returned malformed or oversized agent output.",
-    );
-  let action: unknown;
-  try {
-    action = JSON.parse(parsed.data.response);
-  } catch (error) {
-    if (error instanceof SyntaxError)
-      throw new InputError("Workers AI returned non-JSON agent output.");
-    throw error;
-  }
-  const result = agentActionSchema.safeParse(action);
+  const parsed = decodeWorkersAiJson(raw);
+  const result = agentActionSchema.safeParse(parsed.value);
   if (!result.success)
     throw new InputError(
       "Workers AI returned an invalid decision or an unapproved tool/argument.",
     );
   return {
     action: result.data,
-    promptTokens: parsed.data.usage?.prompt_tokens ?? null,
-    completionTokens: parsed.data.usage?.completion_tokens ?? null,
+    promptTokens: parsed.promptTokens,
+    completionTokens: parsed.completionTokens,
   };
 }

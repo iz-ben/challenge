@@ -8,6 +8,7 @@ import { inspectConfiguration } from "./configuration";
 import { InputError } from "./errors";
 import { sanitizeDiagnosticInput } from "./privacy";
 import type { DiagnosticInput } from "./schema";
+import { workersAiRestClient } from "./workers-ai-rest";
 
 export const maximumEmbeddingInputBytes = 8192;
 export const maximumEmbeddingBatchSize = 16;
@@ -154,63 +155,16 @@ export function restEmbeddingProvider(
   token: string,
   fetcher: typeof fetch = fetch,
 ): EmbeddingProvider {
-  if (!/^[a-f0-9]{32}$/i.test(accountId) || !token.trim())
-    throw new InputError(
-      "Set a valid CLOUDFLARE_ACCOUNT_ID and a separate CLOUDFLARE_AI_TOKEN with Workers AI Read/Edit permissions.",
-    );
+  const client = workersAiRestClient(accountId, token, fetcher);
   return {
     async embed(inputs) {
       validateEmbeddingInputs(inputs);
-      let response: Response;
-      try {
-        response = await fetcher(
-          `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${embeddingModel}`,
-          {
-            method: "POST",
-            headers: {
-              authorization: `Bearer ${token}`,
-              "content-type": "application/json",
-            },
-            body: JSON.stringify({
-              input: inputs,
-              dimensions: embeddingDimensions,
-              encoding_format: "float",
-            }),
-            signal: AbortSignal.timeout(60000),
-          },
-        );
-      } catch (error) {
-        if (
-          error instanceof TypeError ||
-          (error instanceof Error &&
-            ["AbortError", "TimeoutError"].includes(error.name))
-        )
-          throw new InputError(
-            "Workers AI could not be reached within the request timeout; no embedding result was saved.",
-          );
-        throw error;
-      }
-      if (!response.ok)
-        throw new InputError(
-          `Workers AI REST request failed with HTTP ${response.status}. Verify the separate AI token's permissions, model availability, and quota.`,
-        );
-      let raw: unknown;
-      try {
-        raw = await response.json();
-      } catch (error) {
-        if (error instanceof SyntaxError)
-          throw new InputError("Workers AI returned a non-JSON response.");
-        throw error;
-      }
-      const envelope = z
-        .object({ success: z.literal(true), result: z.unknown() })
-        .loose()
-        .safeParse(raw);
-      if (!envelope.success)
-        throw new InputError(
-          "Workers AI REST reported an unsuccessful or malformed response.",
-        );
-      return decodeEmbeddingResponse(envelope.data.result, inputs.length);
+      const raw = await client.run(embeddingModel, {
+        input: inputs,
+        dimensions: embeddingDimensions,
+        encoding_format: "float",
+      });
+      return decodeEmbeddingResponse(raw, inputs.length);
     },
   };
 }

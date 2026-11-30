@@ -132,7 +132,14 @@ export class CalibrationError extends InputError {
 }
 
 export async function corpusHash(cases: CorpusCase[]): Promise<string> {
-  const bytes = new TextEncoder().encode(JSON.stringify(validateCorpus(cases)));
+  return hashJson(validateCorpus(cases));
+}
+
+export async function hashJson(value: unknown): Promise<string> {
+  const serialized = JSON.stringify(value);
+  if (serialized === undefined)
+    throw new InputError("Cannot hash undefined metadata.");
+  const bytes = new TextEncoder().encode(serialized);
   const digest = await crypto.subtle.digest("SHA-256", bytes);
   return [...new Uint8Array(digest)]
     .map((value) => value.toString(16).padStart(2, "0"))
@@ -318,7 +325,10 @@ export function calibrate(
   };
 }
 
-async function embedCases(provider: EmbeddingProvider, cases: CorpusCase[]) {
+export async function embedCases(
+  provider: EmbeddingProvider,
+  cases: CorpusCase[],
+) {
   const embedded: EmbeddedCase[] = [];
   let requests = 0;
   let promptTokens: number | null = 0;

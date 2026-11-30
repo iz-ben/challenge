@@ -1,6 +1,8 @@
 # Workers Deployment Troubleshooting Agent: delivery plan
 
-Status: deterministic preview, split-safe embedding tooling, an internal bounded Llama loop, persistent agent memory, and credential-free CI are implemented. Genuine EmbeddingGemma calibration now passes its tuning safety constraint, but held-out evaluation fails the release gate. Public chat stays disabled. Llama validation, embedding-candidate integration, production abuse controls, and live deployment remain pending.
+Repository overview: [README](../README.md). Detailed checks: [manual review](MANUAL_REVIEW.md).
+
+Status: deterministic preview, split-safe embedding tooling, an internal bounded Llama loop, persistent memory, credential-free CI, and genuine Gemma/Clef/Llama classification comparison are implemented. None passes classification safety/accuracy gates. Public chat stays disabled. Classification strategy, end-to-end Llama validation, candidate integration, production controls, and live deployment remain pending.
 
 ## 1. Goal and boundaries
 
@@ -63,7 +65,7 @@ Documented prices checked on 2026-11-30; recheck before deployment. This is a ca
 | Cloudflare Clef-flash | Direct typed choices and per-option probabilities; purpose-built for decisions | Not a general chat agent; probabilities require evaluation; adds another model integration | $0.038 input; no output charge |
 | Llama 3.3 70B Fast | Conversation, function calling, explanations, and escalation summaries | More expensive; hallucinations and malformed decisions require guardrails | $0.293 input / $2.253 output |
 
-Keep EmbeddingGemma 2 as requested. Clef-flash is an optional evaluation comparison, not a prerequisite for live status.
+EmbeddingGemma remains the requested implementation, not an approved live classifier. The user-approved fresh comparison is complete; see the measured side-by-side pros/cons in `README.md`. Gemma accepted 4/18 supported cases safely; Clef and Llama each got 17/18 but made four and one unsafe acceptances respectively, and both failed tuning safety. No model is promoted.
 
 ## 3. Ordered implementation and release checklist
 
@@ -108,7 +110,11 @@ Each phase depends on the applicable earlier phases. Owner labels distinguish im
 29. [x] **Implementation:** Measure tuning-only thresholds without weakening safety. Similarity 0.9618591688422997 / margin 0 accepted 6/15 supported cases (2 binding, 1 environment, 3 permission), with zero unsafe tuning acceptances. Exact ties still abstain.
 30. [x] **Implementation:** Implement abstention on weak/conflicting candidates, exact ties, and tuning negatives; mixed deterministic symptoms remain unresolved. Real-model behavior still requires the held-out release evaluation.
 
-**Phase C review:** Expansion alone still failed on raw JSON; tuning diagnostics motivated the shared parsed-fact renderer, which passed calibration. Frozen held-out evaluation then failed: 2/9 supported cases accepted correctly and one unsupported acceptance. Results are recorded in `evaluations/embeddinggemma-corpus-v2.json`. Do not lower safety thresholds or tune against this held-out set. **Release blocker:** choose and document a fresh evaluation protocol before further representation/model changes; a comparison with Clef-flash or Llama is an option, not an assumed improvement.
+**Phase C review:** Expansion alone still failed on raw JSON; the shared parsed-fact renderer passed tuning but failed the old held-out gate (2/9 supported correct, one unsafe acceptance). That report remains in `evaluations/embeddinggemma-corpus-v2.json`.
+
+**Fresh comparison completed:** `src/comparison-corpus.ts` retains the 42 training/tuning cases and replaces the 12 exposed cases with 24 new cases. Protocol/dataset hashes are persisted before calls; prompts and preparations freeze before evaluation. Four-case batches fit the 12,000-byte request bound without truncation. Real Gemma, Clef, and Llama results, usage, latency, and failures are preserved in `evaluations/classifier-comparison-v1*.json`. Llama's initial JSON-object contract failure is retained; its separate retry changes decoding only, not prompts, evidence, labels, or policy. No classifier passes all gates.
+
+**Pending decision before candidate integration:** choose a conservative evidence-gated/hybrid strategy, further classifier research, or an explicitly narrower supported scope. Any change informed by these results must retire comparison-v1 as fresh held-out evidence and freeze another protocol before evaluation. Do not silently loosen zero-unsafe safety. Production controls can be built independently with inference disabled.
 
 ### Phase D: agent loop and persistent memory
 
@@ -125,7 +131,7 @@ Each phase depends on the applicable earlier phases. Owner labels distinguish im
 41. [x] **Implementation:** Generate account-admin summaries with symptoms, sanitized evidence, checks, unverified attempted-fix context, unresolved questions, recipient, and routing justification.
 42. [ ] **Implementation:** Account-admin routing is implemented. Possible Cloudflare-support routing remains intentionally unreachable until explicit platform evidence and entitlement guidance are defined and evaluated.
 
-**Phase D review:** The internal loop and model adapter are implemented and tested with scripted providers. No new blocking implementation decision remains. Public `/api/chat` and the production provider remain disabled; do not bypass this for review. Genuine Llama contract validation, real embedding-candidate integration, exact context accounting, Turnstile, and global budgets remain release prerequisites. See the agent review section in `MANUAL_REVIEW.md`.
+**Phase D review:** The internal loop is tested with scripted providers. Genuine classification verified Llama's structured JSON response contract; the shared decoder also fixes the internal adapter's string-only assumption. This does not validate real tool selection or disposition. Public `/api/chat` and the production provider remain disabled. End-to-end Llama evaluation, validated candidate integration, exact context accounting, Turnstile, and global budgets remain prerequisites.
 
 ### Phase E: UI, privacy, and public-demo controls
 
@@ -149,10 +155,10 @@ Each phase depends on the applicable earlier phases. Owner labels distinguish im
 57. [x] **Implementation:** Add scripted-provider Workers-runtime tests for the loop, session isolation, persistent/reset/expired memory, provider/tool failures, duplicate work, interrupted receipts, and reset during inference.
 58. [ ] **Implementation:** Test malformed/oversized input, prompt injection in logs, missing evidence, overlapping symptoms, unauthorized session access, and invalid/replayed Turnstile submissions.
 59. [x] **Implementation:** Run deterministic CI using scripted model providers; clearly separate it from genuine model evaluation.
-60. [ ] **Implementation:** Genuine EmbeddingGemma held-out classification metrics and usage are recorded, including the failed gate. Disposition, Llama-loop, latency, and final release evaluations remain pending.
+60. [ ] **Implementation:** Genuine three-model classification, request latency, usage, and failed gates are recorded. Disposition, real Llama-loop, production latency, and final release evaluations remain pending.
 61. [ ] **Implementation:** Establish release gates before tuning: all deterministic checks pass; no critical session/credential isolation failures; at least 90% correct class and disposition on the declared supported held-out set; unsupported fixtures are not presented as confirmed supported diagnoses.
 62. [ ] **Implementation:** Report sample counts and failures alongside aggregate scores. Small fixture results demonstrate this bounded scope, not general troubleshooting reliability.
-63. [ ] **Implementation:** Compare against a deterministic error-pattern baseline. Clef-flash or LLM-only classification is an optional additional experiment, not a release dependency.
+63. [ ] **Implementation:** Compare against a deterministic error-pattern baseline on the eventual release protocol. Clef-flash and Llama-only classification experiments are complete, but no result qualifies for promotion.
 64. [ ] **Implementation:** Fix release-blocking failures or narrow documented supported cases; do not hide failures by silently replacing held-out cases.
 
 ### Phase G: deployment and Cloudflare configuration
@@ -256,7 +262,7 @@ Prefer setting the Turnstile secret directly in the dashboard or via Wrangler's 
 4. Keep model availability/authentication failures explicit. Do not silently switch models, enable paid plans, or return mock answers as live inference.
 5. Optional AI Gateway integration can add routed-request rate/spend limits and observability. It is not needed to launch; if adopted, configure payload logging deliberately and ensure every inference call uses the gateway.
 6. Optional reviewer-only Cloudflare Access protection can replace public access. Configure it in the dashboard, verify all agent endpoints are protected, and supply reviewers a usable access path.
-7. Optional custom domain, Clef-flash comparison, MCP interface, and larger retrieval corpus are post-MVP work.
+7. Optional custom domain, MCP interface, and larger retrieval corpus remain post-MVP work. The user-approved Clef/Llama comparison has been measured without enabling public inference.
 
 ## 6. Official references
 
