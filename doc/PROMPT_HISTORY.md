@@ -173,3 +173,19 @@ After the credential check reported no deployment token:
 ```text
 refresh zshrc
 ```
+
+## 24. Protected GitHub release after bootstrap receipt merge
+
+```text
+done
+```
+
+The setup decision forms confirmed the receipt PR merge, production environment configuration, and account/Editor secrets with `DEMO_URL`. After API inspection found missing environment controls, subsequent forms confirmed saved reviewer approval and an explicit main-only branch rule.
+
+User-supplied workflow run:
+
+```text
+https://github.com/iz-ben/challenge/actions/runs/46464927726
+```
+
+The user confirmed production approval, then corrected the credential after the first authentication failure and approved the retry through decision forms. The full reviewed session export remains required for the exact form interactions and assistant/tool history.

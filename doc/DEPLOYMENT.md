@@ -1,6 +1,25 @@
 # Manual production releases
 
-The first disabled-inference **CLI bootstrap succeeded**. The GitHub deployment workflow is implemented but **not yet exercised**; production protections and the scoped Editor-token transition remain pending. The workflow deploys the current `main` commit with inference explicitly disabled; it cannot enable the agent. Genuine widget/model checks and release browser/observability gates remain separate work.
+The disabled-inference **CLI bootstrap and protected GitHub release succeeded**. Required-reviewer approval and an explicit main-only environment policy were independently verified, and the approval gate was observed. The user-designated per-Worker Editor credential successfully deployed after a secret correction; its actual scope/expiry was not inspected. Revoke temporary bootstrap access now. The workflow forces inference disabled; genuine widget/model checks and release browser/observability gates remain separate work.
+
+## Protected release receipt (2026-11-30)
+
+| Field | Observed value |
+| --- | --- |
+| Public deterministic preview | https://workers-triage.leobenkim.workers.dev |
+| Deployed source commit/version tag | `e2f370469cd7cd7963ed117b5ba963719c3e1180` |
+| Worker version UUID | `c190b8cc-508c-4b92-9dd1-c1450cb717e8` |
+| Manual workflow | [Deploy production run 46464927726](https://github.com/iz-ben/challenge/actions/runs/46464927726), attempt 2, success |
+| Protection evidence | Required reviewers configured; exactly one selected deployment rule: branch `main`; run paused for approval before production |
+| Deploy job | `142016827647`: current-main preflight, deploy, and health/receipt steps succeeded |
+| Deployment completed | `2026-11-30T16:51:38Z` |
+| Independent HTTPS health checked | `2026-11-30T16:52:06.260Z`: exact revision, `status: ok`, deterministic mode, `inferenceEnabled: false` |
+
+Attempt 1 passed checks and current-main preflight, then failed before upload at the Worker service API with authentication code `10000`; Wrangler's account diagnostic also returned invalid-token code `9109`. The bootstrap revision remained healthy with inference disabled. The user corrected/re-saved the production credential and approved the retry. Attempt 2 completed checks, deployment, and no-AI health verification successfully. The exact secret-entry issue was not inspected; no permission broadening was requested, and credential values were never included in the repository.
+
+The GitHub CLI remained unauthenticated: the user dispatched/approved the workflow in GitHub; public run/job metadata, masked logs, environment policies, and independent health were used for verification. This proves an approved production update using the configured credential, not independently audited least-privilege scope. Bootstrap revocation is still user work. Main required-CI branch protection and the absence of competing Workers Builds were not independently inspected.
+
+No model or Siteverify call was made by the release/smoke path. The earlier deterministic persistence/reset evidence is in the bootstrap receipt below. Non-main rejection, stale-run skipping, simultaneous release serialization, code rollback, real Turnstile, deployed AI, enabled browser flows, and observability notifications have not been deliberately exercised against production. The full CI/CD and AI release gates must not be presented as complete. This later documentation commit is not the deployed application revision.
 
 ## Bootstrap receipt (2026-11-30)
 
@@ -16,9 +35,9 @@ The first disabled-inference **CLI bootstrap succeeded**. The GitHub deployment 
 
 Wrangler reported `TRIAGE`, `DEMO_CONTROLS`, `AI`, and `ASSETS` bindings. Genuine HTTPS checks verified the preview page/CSP, missing-cookie 401, secure cookie creation, known synthetic fixture exposure, disabled chat 503, unconfigured Turnstile challenge 503, cross-origin rejection 403, malformed evidence rejection 400, and the staging fixture's deterministic `environment_config_mismatch` / `developer_action` result. A separate snapshot request restored the stored turn; delete followed by another snapshot returned empty history. The smoke session was reset.
 
-These were live HTTP checks, not browser automation. No embedding, Llama, Siteverify, or REST evaluation request was made. The AI binding's functionality, real widget, browser flows, expiry/concurrency/abuse behavior, observability notifications, actual token scope/expiry, and protected GitHub release remain unverified. An `AI` binding appearing in deployment output is not proof of model access.
+These were live HTTP checks, not browser automation. No embedding, Llama, Siteverify, or REST evaluation request was made. At bootstrap time, the protected GitHub release had not yet run; its later outcome is recorded above. The AI binding's functionality, real widget, browser flows, expiry/concurrency/abuse behavior, observability notifications, and actual token scope/expiry remain unverified. An `AI` binding appearing in deployment output is not proof of model access.
 
-Next configure GitHub protections below, create a per-Worker Editor deployment token, and verify a normal manual update with it before revoking bootstrap access. Do not copy the bootstrap credential into GitHub or enable inference. This receipt describes the source revision above; later documentation-only commits are not yet deployed.
+This historical receipt describes the bootstrap source revision, not the current protected release above. Never copy the bootstrap credential into GitHub or enable inference merely to make a release pass.
 
 ## One-time setup
 

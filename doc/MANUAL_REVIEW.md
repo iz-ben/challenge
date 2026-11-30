@@ -2,9 +2,18 @@
 
 Run commands from the repository root; code and artifact paths below are relative to it. See the [delivery plan](plan.md) for account setup.
 
-The current milestone is **Disabled-inference bootstrap review** below. Earlier milestone instructions remain for reproducibility.
+The current milestone is **Protected release verification review** below. Earlier milestone instructions remain for reproducibility.
 
-Gemma is selected for a curated synthetic demo, with no customer usage expected. Six known REST agent flows passed. Turnstile, budgets, gated widget/chat UI, and manual release workflow are implemented. The disabled-inference CLI bootstrap and basic genuine HTTPS/session checks passed; real-widget/deployed-inference checks and protected GitHub release remain unfinished. Historical research failures are preserved.
+Gemma is selected for a curated synthetic demo, with no customer usage expected. Six known REST agent flows passed. The disabled-inference CLI bootstrap, basic genuine HTTPS/session checks, and first reviewer-approved GitHub release passed; real-widget/deployed-inference checks remain unfinished. Historical research and initial release failures are preserved.
+
+## Protected release verification review
+
+1. Compare `docs/protected-release-receipt` against merged `main`. Only documentation changes; no workflow, source configuration, model policy/index, migration, or evaluation result is altered. Read the [protected receipt](DEPLOYMENT.md#protected-release-receipt-2026-11-30).
+2. Inspect [run 46464927726](https://github.com/iz-ben/challenge/actions/runs/46464927726), attempt 2. Confirm main SHA `e2f370469cd7cd7963ed117b5ba963719c3e1180`, successful checks, current-main preflight, deployment, and health/receipt steps. The deployed Worker version UUID from logs is `c190b8cc-508c-4b92-9dd1-c1450cb717e8`; it is not the source SHA.
+3. Keep the failed first attempt visible: Cloudflare authentication failed before upload with codes `10000` and `9109`. The old disabled bootstrap stayed healthy. A user-corrected credential and newly approved retry succeeded; neither exact secret-entry mistake nor token scope/expiry was inspected. Do not claim a permission broadening was required.
+4. Verify the environment has required reviewers and exactly one custom deployment rule, branch `main`. Those settings were read from GitHub's public API, and the run was observed waiting for approval before the user approved production. The user dispatched it in the UI; this CLI did not authenticate to GitHub or bypass the gate.
+5. Open `/api/health` on the preview URL. Until another approved release, expect the deployed SHA above, deterministic mode, and inference false. This GET invokes no model. Do not rerun deployment solely to review documentation. The full release-gate checklist still includes deliberately unexercised stale/non-main/serialization cases and real-widget/AI/browser checks.
+6. Revoke temporary bootstrap access now that the configured production credential's update succeeded, and remove the bootstrap value from local credential-loading configuration. Do not revoke the production Editor token or send any token value to chat. Actual revocation remains user work. Configure the real widget next, with inference still disabled.
 
 ## Disabled-inference bootstrap review
 
