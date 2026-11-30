@@ -167,6 +167,13 @@ Each phase depends on the applicable earlier phases. Owner labels distinguish im
 76. [ ] **Implementation:** Verify public endpoints reject invalid input and unauthorized requests without inference. Verify provider/limit failures produce visible errors, not success-shaped fallbacks.
 77. [ ] **Implementation:** Record the deployed version, commit, URL, and release date. Configure a cheap health endpoint that does not invoke AI.
 
+### Observability gate: before live status
+
+1. [ ] **Implementation:** Enable Workers Logs in Wrangler with `observability.enabled: true` and `head_sampling_rate: 1` for the low-volume demo. Emit structured, sanitized events with a request/turn correlation ID, deployed revision, model, tool, duration, outcome, and token usage; exclude prompts, credentials, configuration bodies, and raw provider errors.
+2. [ ] **Implementation/User:** In **Workers & Pages > Worker > Observability**, verify end-to-end correlation across Worker, agent, and model/tool calls. Track request failures, model/tool latency, inference usage, budget rejections, classification abstentions, and escalation dispositions; use Workers AI and Durable Objects dashboards for platform usage.
+3. [ ] **User:** Configure Workers Issues failure notifications and, where available, a log-query Monitor for 80% daily inference-budget usage. Keep alert setup in the dashboard, without broadening deployment-token permissions; if unavailable on the account, document a daily dashboard-review fallback.
+4. [ ] **Implementation/User:** Trigger a sanitized provider failure and budget warning, verify visibility and configured notifications, and add a short runbook: correlate request, inspect failure/usage, disable inference or roll back. Confirm log retention and sampling costs before launch.
+
 ### Phase H: live status, handoff, and maintenance
 
 78. [ ] **Implementation:** Add README setup/reproduction instructions, architecture, model rationale, least-privilege guidance, example walkthroughs, evaluation results, and known limitations.
@@ -176,7 +183,7 @@ Each phase depends on the applicable earlier phases. Owner labels distinguish im
 82. [ ] **Implementation/User:** Verify the submitted GitHub URL and live demo are accessible to reviewers. If restricting access, provide an explicit review path rather than an inaccessible link.
 83. [ ] **Implementation:** Commit and push the completed deliverables and ensure the deployed revision matches the submitted source.
 
-Live status means the application is deployed and reachable, real model calls work, supported end-to-end flows work, state survives reloads, sessions remain isolated, abuse controls are enabled, and the repository contains reproducible setup and evaluation evidence.
+Live status means the application is deployed and reachable, real model calls work, supported end-to-end flows work, state survives reloads, sessions remain isolated, abuse controls and the observability gate are complete, and the repository contains reproducible setup and evaluation evidence.
 
 ## 4. Least-privilege credentials and account changes
 
@@ -257,3 +264,4 @@ Revalidate dashboard labels and API behavior when implementing; these references
 14. [Durable Objects pricing and Free-tier support](https://developers.cloudflare.com/durable-objects/platform/pricing/)
 15. [Turnstile setup](https://developers.cloudflare.com/turnstile/get-started/)
 16. [Turnstile server-side validation](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/)
+17. [Workers Logs configuration, Issues, and Monitors](https://developers.cloudflare.com/workers/observability/logs/workers-logs/)
