@@ -16,6 +16,18 @@ export interface ClassificationPolicy {
   minimumMargin: number;
 }
 
+export function acceptsClassification(
+  similarity: number,
+  margin: number,
+  policy: ClassificationPolicy,
+): boolean {
+  return (
+    similarity >= policy.minimumSimilarity &&
+    margin > 0 &&
+    margin >= policy.minimumMargin
+  );
+}
+
 function cosine(left: number[], right: number[]): number {
   if (
     !left.length ||
@@ -26,19 +38,21 @@ function cosine(left: number[], right: number[]): number {
       "Embedding vectors must be finite, non-empty, and have matching dimensions.",
     );
   }
+  const leftScale = Math.max(...left.map(Math.abs));
+  const rightScale = Math.max(...right.map(Math.abs));
+  if (!leftScale || !rightScale)
+    throw new InputError("Embedding vectors must have non-zero magnitude.");
   let dot = 0;
   let leftNorm = 0;
   let rightNorm = 0;
   for (let index = 0; index < left.length; index++) {
-    const a = left[index] ?? 0;
-    const b = right[index] ?? 0;
+    const a = (left[index] ?? 0) / leftScale;
+    const b = (right[index] ?? 0) / rightScale;
     dot += a * b;
     leftNorm += a * a;
     rightNorm += b * b;
   }
-  if (!leftNorm || !rightNorm)
-    throw new InputError("Embedding vectors must have non-zero magnitude.");
-  return dot / Math.sqrt(leftNorm * rightNorm);
+  return Math.max(-1, Math.min(1, dot / Math.sqrt(leftNorm * rightNorm)));
 }
 
 export function classify(
@@ -48,6 +62,11 @@ export function classify(
 ) {
   if (!references.length)
     throw new InputError("Reference embeddings have not been generated.");
+  if (
+    new Set(references.map((reference) => reference.id)).size !==
+    references.length
+  )
+    throw new InputError("Reference embedding IDs must be unique.");
   if (
     !Number.isFinite(policy.minimumSimilarity) ||
     policy.minimumSimilarity < -1 ||
@@ -73,12 +92,13 @@ export function classify(
     throw new InputError(
       "Reference embeddings must include competing issue classes.",
     );
-  const accepted =
-    best.similarity >= policy.minimumSimilarity &&
-    best.similarity - rival.similarity >= policy.minimumMargin;
+  const classMargin = best.similarity - rival.similarity;
+  const accepted = acceptsClassification(best.similarity, classMargin, policy);
   return {
     issueClass: accepted ? best.issueClass : null,
     abstained: !accepted,
+    topSimilarity: best.similarity,
+    classMargin,
     matches: matches.slice(0, 3),
   };
 }

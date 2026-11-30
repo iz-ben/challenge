@@ -51,3 +51,15 @@ manual deployment triger instead of auto
 ```text
 start implemntation
 ```
+
+## 9. Review pull requests
+
+```text
+auto create prs for review
+```
+
+## 10. Session workflow after foundation merge
+
+```text
+merged. for this session only ignore the global rule regarding use of worktrees. all work will go in branches in the source repo. Automatically create prs. When i say next, the current pr is merged. pull latest and implement the next milestone. Evaluate the plan for pending decisions. If none remain proceed and implement the next milestone. Provide instructions for detailed manual review
+```

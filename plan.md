@@ -95,18 +95,20 @@ Each phase depends on the applicable earlier phases. Owner labels distinguish im
 
 ### Phase C: fixtures, classifier, and deterministic checks
 
-19. [ ] **Implementation:** Create a small labeled corpus with several representative examples per supported class, plus unsupported and ambiguous cases.
-20. [ ] **Implementation:** Give each fixture sanitized error text, Wrangler configuration, deployment context, expected class/disposition, required evidence, and source references.
-21. [ ] **Implementation:** Separate reference examples, threshold-tuning cases, and held-out evaluation cases. Avoid near-duplicate leakage between sets.
+19. [x] **Implementation:** Create a small labeled corpus with several representative examples per supported class, plus unsupported and ambiguous cases: 36 synthetic cases in `src/corpus.ts`.
+20. [x] **Implementation:** Give each corpus case sanitized error text, Wrangler configuration, deployment context, expected class/disposition, required evidence, and source references.
+21. [x] **Implementation:** Separate reference examples, threshold-tuning cases, and held-out evaluation cases (12 each). Validate unique scenarios and exact duplicates; human review of semantic near-duplicate leakage remains required in `MANUAL_REVIEW.md`.
 22. [x] **Implementation:** Parse both TOML and JSON/JSONC safely; reject malformed input with an actionable message.
 23. [x] **Implementation:** Extract relevant fields without executing configuration, resolving arbitrary includes, or accepting user-controlled fetch targets.
-24. [ ] **Implementation:** Implement supported Wrangler environment/binding semantics using curated official references; do not assume every binding inherits from the top level.
-25. [ ] **Implementation:** Implement read-only tools for configuration validation, effective-environment inspection, binding comparisons, and curated guidance lookup.
-26. [ ] **Implementation:** Generate reference embeddings with the same classification task prefix and dimensions as query embeddings.
-27. [ ] **Implementation:** Record model ID, dimensions, prefix, dataset version, and generation procedure alongside embeddings. Rebuild when these change.
-28. [ ] **Implementation:** Rank labeled examples with cosine similarity; retain top matches as evidence, not a final diagnosis.
-29. [ ] **Implementation:** Tune minimum similarity and runner-up margin on the tuning set; report similarities as similarities, never confidence probabilities.
-30. [ ] **Implementation:** Abstain on weak, conflicting, or unsupported matches. Handle mixed symptoms without prematurely selecting a single cause.
+24. [x] **Implementation:** Implement supported Wrangler environment/binding semantics using curated official references. Named-environment bindings/vars do not inherit; static assets configuration does unless overridden.
+25. [x] **Implementation:** Implement read-only tools for configuration validation, effective-environment inspection, binding comparisons, and curated guidance lookup.
+26. [ ] **Implementation:** Generate genuine reference embeddings with the same classification task prefix and dimensions as query embeddings. `npm run embeddings:generate` is implemented; a real Workers AI run remains pending.
+27. [x] **Implementation:** Implement artifacts recording model ID, dimensions, prefix, dataset/evidence-format versions, corpus hash, generation time, usage, and policy. Reject incompatible artifacts and rebuild when these change.
+28. [x] **Implementation:** Rank labeled examples with stable cosine similarity; return top matches as candidate evidence, never a final diagnosis.
+29. [ ] **Implementation:** Measure minimum similarity and runner-up margin on genuine tuning embeddings. Safe tuning-only calibration is implemented, but no real thresholds or model-quality results exist yet.
+30. [x] **Implementation:** Implement abstention on weak/conflicting candidates, exact ties, and tuning negatives; mixed deterministic symptoms remain unresolved. Real-model behavior still requires the held-out release evaluation.
+
+**Phase C review:** Follow `MANUAL_REVIEW.md`. No blocking design decision remains for this implementation milestone. Real generation/evaluation requires the user's separate AI credential; synthetic-vector tests are not model-quality evidence. The online Llama loop and live release gates remain later work.
 
 ### Phase D: agent loop and persistent memory
 

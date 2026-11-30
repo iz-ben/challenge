@@ -33,6 +33,28 @@ describe("similarity routing", () => {
     ).toBe(true);
   });
 
+  it("abstains on exact ties even with a zero margin and handles large finite vector values", () => {
+    expect(
+      classify(
+        [1, 1, 0],
+        examples.filter((entry) => entry.id !== "binding-b"),
+        { minimumSimilarity: 0, minimumMargin: 0 },
+      ).abstained,
+    ).toBe(true);
+    const large = examples.map((entry) => ({
+      ...entry,
+      vector: entry.vector.map((value) => value * 1e300),
+    }));
+    const result = classify([1e300, 0, 0], large, policy);
+    expect(result.issueClass).toBe("missing_binding");
+    expect(Number.isFinite(result.topSimilarity)).toBe(true);
+    const first = examples[0];
+    if (!first) throw new Error("Missing reference example.");
+    expect(() => classify([1, 0, 0], [...examples, first], policy)).toThrow(
+      "unique",
+    );
+  });
+
   it("fails explicitly when model/index data or thresholds are unusable", () => {
     expect(() => classify([1, 0], examples, policy)).toThrow(
       "matching dimensions",
