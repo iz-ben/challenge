@@ -2,9 +2,95 @@
 
 Run commands from the repository root; code and artifact paths below are relative to it. See the [delivery plan](plan.md) for account setup.
 
-The current milestone is **Turnstile metadata release review** below. Earlier milestone instructions remain for reproducibility.
+The current milestone is **Turnstile ready loader fix review** below. Earlier milestone instructions remain for reproducibility.
 
 Gemma is selected for a curated synthetic demo, with no customer usage expected. Six known REST agent flows passed. The disabled-inference CLI bootstrap, basic genuine HTTPS/session checks, and first reviewer-approved GitHub release passed; real-widget/deployed-inference checks remain unfinished. Historical research and initial release failures are preserved.
+
+## Turnstile ready loader fix review
+
+1. Compare `fix/turnstile-ready-loading` against merged `main`. The application change sets the dynamically inserted script's `async` property to false before insertion; no `defer` attribute is added. Dynamic scripts otherwise default to async. The existing official URL, `turnstile.ready()` wait, timeout, CSP, and fail-closed verification path remain in place.
+2. Read the failure evidence below. The first genuine browser attempt reported the provider's async/defer error. The old browser mock accepted any `ready()` call and missed this integration restriction. Its replacement rejects async/defer scripts, making the existing agent verification test fail against the old loader.
+3. Run `npm run check` and regenerate types without drift. Browser tests still mock Turnstile and live-agent responses; they prove the corrected loading contract, not a genuine widget solve or deployed-model quality.
+4. No new UI mode/page, backend bypass, credential, policy/index change, or inference enablement is introduced. The user chose the one-off browser procedure below instead. Diagnostic form submissions are blocked locally during that check, in addition to the unchanged false server flag.
+5. After merge, deploy through the protected main workflow and confirm the exact revision with inference false. Then repeat the one-off procedure in a fresh private window. Do not retry the known-broken deployed loader or patch server guards to make it pass. Delete any failed check's session before closing its window.
+6. Preserve the first failure. A successful real widget solve, restored grant after reload, and confirmed reset remain pending until the user supplies safe summaries after the fix is deployed.
+
+## One-off real widget check
+
+The user selected a manual browser check, **not a new application mode or page**. This uses the already-deployed widget and verification handlers. It temporarily overrides only the browser's disabled mode option, with a submit blocker as extra protection. The server inference flag, authorization checks, budgets, and deployed code remain unchanged.
+
+**First user-executed attempt failed:** `Remove async/defer from the Turnstile api.js script tag before using turnstile.ready()`. No successful grant, reload restoration, or cleanup evidence was supplied. The source loader fix must be merged/deployed before retrying; this failure does not establish a key/secret mismatch.
+
+A real solve can consume a daily Siteverify reservation; no model call is needed. Use a fresh private browser window with no customer evidence. Do not use dummy keys, bypass browser protections, or paste tokens/cookies/nonces into chat.
+
+1. Open `https://workers-triage.leobenkim.workers.dev` and wait for startup to finish. Open DevTools on that exact origin. Review and run this snippet; it refuses an enabled-inference server and blocks all diagnostic form submissions in this page:
+
+   ```js
+   (async () => {
+     if (location.origin !== "https://workers-triage.leobenkim.workers.dev")
+       throw new Error("Open the exact demo origin first.");
+     const response = await fetch("/api/health");
+     if (!response.ok) throw new Error(`Health failed: ${response.status}`);
+     const health = await response.json();
+     if (health.inferenceEnabled !== false)
+       throw new Error("Stop: server inference is not confirmed disabled.");
+     const selector = document.querySelector("#mode");
+     const form = document.querySelector("#diagnostic");
+     if (!selector || selector.disabled || !form)
+       throw new Error("Wait for page startup to finish.");
+     form.addEventListener("submit", (event) => {
+       event.preventDefault();
+       event.stopImmediatePropagation();
+     }, { capture: true });
+     selector.querySelector('option[value="agent"]').disabled = false;
+     selector.value = "agent";
+     selector.dispatchEvent(new Event("change"));
+     console.log("Widget check only: form submissions blocked; server inference off.");
+   })();
+   ```
+
+2. Complete the real Managed widget if it requests interaction. The existing app must show **Verified until ...** after server verification. Do not click **Run agent** or load/submit evidence. The client label is intentionally overridden for this check; it does not mean server inference is enabled. If loading/verification fails, preserve only the visible error/status and skip to cleanup in step 5 rather than loosening any server check.
+3. After success, run the snippet below. It reads the session's server grant and prints only a safe summary, never the challenge response, token, cookie, or nonce:
+
+   ```js
+   (async () => {
+     if (location.origin !== "https://workers-triage.leobenkim.workers.dev")
+       throw new Error("Open the exact demo origin first.");
+     const response = await fetch("/api/session/challenge");
+     if (!response.ok) throw new Error(`Challenge status: ${response.status}`);
+     const grant = await response.json();
+     const healthResponse = await fetch("/api/health");
+     if (!healthResponse.ok) throw new Error(`Health failed: ${healthResponse.status}`);
+     const health = await healthResponse.json();
+     if (health.inferenceEnabled !== false)
+       throw new Error("Stop: server inference is not confirmed disabled.");
+     if (!Number.isFinite(grant.verifiedUntil) || grant.verifiedUntil <= Date.now())
+       throw new Error("No current server verification grant.");
+     console.log(JSON.stringify({
+       checkedAt: new Date().toISOString(),
+       revision: health.revision,
+       inferenceEnabled: health.inferenceEnabled,
+       verifiedUntil: new Date(grant.verifiedUntil).toISOString()
+     }, null, 2));
+   })();
+   ```
+
+4. Reload the page. Normal agent mode must be disabled again. Repeat step 1 to expose only this browser's verification UI; the existing server grant should restore **without a new solve**. Repeat step 3: its `verifiedUntil` should match the first report, while inference remains false.
+5. Click **Delete session** and wait for the deletion message. Run the cleanup check below, then close the private window. A 401 confirms the cleared cookie cannot read a challenge; this does not separately prove seven-day expiry or every concurrency case.
+
+   ```js
+   (async () => {
+     if (location.origin !== "https://workers-triage.leobenkim.workers.dev")
+       throw new Error("Open the exact demo origin first.");
+     const response = await fetch("/api/session/challenge");
+     if (response.status !== 401)
+       throw new Error(`Reset not confirmed: challenge status ${response.status}`);
+     console.log("Session cleanup confirmed: challenge requires a new session (401).");
+     location.reload();
+   })();
+   ```
+
+6. Report only the two safe summaries, whether the same grant restored without another solve, and whether reset was confirmed. Any result is user-executed browser evidence, not agent-operated automation or model-quality evidence. If a widget fails, include only its visible error/code and browser type, not Network request/response bodies.
 
 ## Turnstile metadata release review
 

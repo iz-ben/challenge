@@ -125,6 +125,8 @@ Production Wrangler contains the real public `TURNSTILE_SITE_KEY` and exact `TUR
 
 This config-only milestone does not enable inference or render a real widget: the normal UI intentionally disables agent mode while inference is false. A successful challenge-metadata response is not a real widget/Siteverify result. Do not flip the public inference flag just to test verification; a controlled real-widget path and approved deployed-model checks remain release work.
 
+The user selected a [one-off manual browser check](doc/MANUAL_REVIEW.md#one-off-real-widget-check), not a new UI mode. Its first real attempt exposed an async-script/`turnstile.ready()` incompatibility before verification. The source loader now explicitly disables async before insertion, and the browser mock enforces the provider's restriction. Deployment and genuine solve/reload/reset confirmation remain pending; inference stays false.
+
 With authorized inference enabled, select **Gemma + Llama agent**. The UI loads the official widget only in that mode, sends its token separately from evidence, and waits for server verification. Load one of six known scenarios, select **Run agent**, then update structured fields and add an explicitly unverified follow-up. History shows candidate/abstention, reference provenance, read-only tools, evidence/routing, and actual usage separately from reservations. Reload restores memory and asks the server whether verification is still current; reset revokes access and blocks late UI updates. Summary exports contain only the server-sanitized report.
 
 | Guard | Default |

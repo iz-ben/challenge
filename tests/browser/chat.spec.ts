@@ -28,12 +28,19 @@ async function mockAgent(page: Page, options: MockOptions = {}) {
     if (options.scriptFails) return route.abort("failed");
     await route.fulfill({
       contentType: "application/javascript",
-      body: `window.__removed = 0;
+      body: `(() => {
+        const script = document.currentScript;
+        window.__removed = 0;
         window.turnstile = {
-          ready(callback) { callback(); },
+          ready(callback) {
+            if (script.async || script.defer)
+              throw new Error("Remove async/defer before using turnstile.ready().");
+            callback();
+          },
           render(container, options) { window.__widget = options; return "fixture-widget"; },
           remove() { window.__removed++; }
-        };`,
+        };
+      })();`,
     });
   });
   await page.route("**/api/**", async (route) => {
