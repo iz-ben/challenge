@@ -1,6 +1,22 @@
 # Manual production releases
 
-The disabled-inference **CLI bootstrap and protected GitHub release succeeded**. Required-reviewer approval and an explicit main-only environment policy were independently verified, and the approval gate was observed. The user-designated per-Worker Editor credential successfully deployed after a secret correction; its actual scope/expiry was not inspected. The user subsequently confirmed bootstrap revocation/removal from local configuration. The workflow forces inference disabled; genuine widget/model checks and release browser/observability gates remain separate work.
+The disabled-inference **CLI bootstrap and protected GitHub releases succeeded**. Required-reviewer approval and an explicit main-only environment policy were independently verified, and the approval gate was observed. The user-designated per-Worker Editor credential successfully deployed after a secret correction; its actual scope/expiry was not inspected. The user subsequently confirmed bootstrap revocation/removal from local configuration. Real Turnstile verification is now user-reported working. The workflow defaults to disabled inference; an explicit manual opt-in is prepared for controlled deployed-model verification, not yet exercised.
+
+## Turnstile verification acceptance (2026-12-01)
+
+The loader fix deployed at `d8ca8f3d3d21da2d46dcc2bf490429b1044f673c`. Live Chromium diagnostics confirmed async/defer false and widget rendering without the earlier `ready()` error. Provider-frame CSP warnings did not establish the application's verification outcome, and the diagnostic deliberately blocked verification POSTs.
+
+The user then identified `/api/session/verify` returning **Turnstile verification is unavailable.** At the pinned `2026-11-30` compatibility date, `redirect: "error"` rejects before sending a Workers fetch unless an additional compatibility flag is enabled. A native Workers request-construction regression reproduced the exact caught `TypeError`/503. PR #15 changes Siteverify to supported `redirect: "manual"`; the existing non-2xx guard still rejects redirects without forwarding the secret/token. No CSP, metadata guard, replay protection, budget, or inference default was relaxed.
+
+| Field | Observed value |
+| --- | --- |
+| Deployed source | `7454df443a4619ae966404f998554b17c3095447` (PR #15) |
+| Independent HTTPS health check | 2026-12-01: exact current-main revision, `status: ok`, deterministic mode, `inferenceEnabled: false` |
+| Manual widget result | User reported: `looks good .amual testing ok` after the fresh-challenge retest instructions |
+| Evidence limits | User-reported verification success; individual grant/reload/reset summaries were not supplied |
+| Release metadata | Workflow run and Worker version UUID not independently retrieved for this release |
+
+This clears the reported verification blocker on the basis of the user's normal-browser acceptance. It is not deployed-model evidence or an independent dashboard audit. No model calls were made by the health check. Cloudflare's [testing guidance](https://developers.cloudflare.com/turnstile/troubleshooting/testing/) says Playwright is bot-detected; headless noncompletion must not substitute for the human result.
 
 ## Real Turnstile configuration release (2026-11-30)
 
@@ -26,7 +42,7 @@ The standard UI intentionally keeps agent mode disabled while inference is false
 
 The user subsequently selected a one-off private-browser check using the existing widget code, with only a temporary local selector override and a form-submit blocker. Its first attempt failed with Turnstile's instruction to remove async/defer before using `turnstile.ready()`. This is a loader failure, not evidence that the sitekey/secret pair is wrong.
 
-The source fix sets `script.async = false` before insertion; no `defer` attribute is set. The browser mock now rejects the same incompatible loading pattern. No new UI/page or server bypass is added. Merge/deploy the fix through the usual protected workflow, then repeat the [manual check](MANUAL_REVIEW.md#one-off-real-widget-check). Genuine verification/grant restoration/reset remain unconfirmed; preserve the failed attempt alongside any later success.
+The loader fix sets `script.async = false` before insertion; no `defer` attribute is set. The browser mock rejects the same incompatible loading pattern. No new UI/page or server bypass was added. The later deployed loader/backend fixes and user acceptance are recorded above; preserve these earlier failures alongside that result.
 
 ## Protected release receipt (2026-11-30)
 
@@ -100,17 +116,29 @@ Turnstile configuration is not required for this disabled-inference release. Lat
 
 ## Normal release
 
-Merge the reviewed PR, then use **Actions > Deploy production > Run workflow > Branch: main**. There is no push, PR, schedule, arbitrary-SHA input, or automatic release trigger.
+Merge the reviewed PR, then use **Actions > Deploy production > Run workflow > Branch: main**. Leave **Enable anonymous Turnstile-protected AI** unchecked for the default deterministic preview or to disable inference. Checking it explicitly requests a billable, anonymous Turnstile-gated agent release. The run and deployment-job names show the requested mode before production approval. There is no push, PR, schedule, arbitrary-SHA input, or automatic release trigger.
 
 The credential-free job checks out the selected immutable commit and runs `npm ci`, Chromium installation, all checks/build, and generated-binding verification. Failed checks and non-main dispatches prevent deployment. The production job waits for environment approval and shares the fixed `workers-triage-production` concurrency group; it never automatically cancels an active release. GitHub may replace a pending run with a newer pending run; do not assume queue order.
 
 After dependency installation and approval, preflight validates the fixed URL/configuration and fetches `main` from GitHub with a read-only token. If main no longer equals the dispatched SHA, the job records **Skipped superseded release** and does not deploy. Explicitly dispatch the new main after review. API/metadata errors fail closed. There is an unavoidable small race if main changes after that check; the shared lock prevents a newer workflow release from deploying concurrently and then being overwritten by an older one. Do not deploy from another workflow/dashboard/CLI concurrently.
 
-Wrangler is lockfile-pinned. Deployment tags the version with the full commit SHA and sets runtime `REVISION` to that SHA, overriding `INFERENCE_ENABLED:false` even if someone changes its dashboard value. The preflight also refuses a source configuration with inference enabled. This intentionally disabled-only release path must be reviewed/changed in a later enablement milestone, not bypassed with a workflow input.
+Wrangler is lockfile-pinned. Deployment tags the version with the full commit SHA, sets runtime `REVISION` to that SHA, and explicitly overrides `INFERENCE_ENABLED` with the selected boolean. `RELEASE_INFERENCE_ENABLED` must be exactly `true` or `false`; missing/malformed selections fail preflight. The source configuration must still contain `INFERENCE_ENABLED: "false"`: live enablement is per-dispatch, never a persistent default or a dashboard-only setting.
 
-The final step makes only credential-free `GET /api/health` requests over HTTPS, refuses redirects, bounds time/body/retries, and checks exact revision, `status: ok`, deterministic mode, and `inferenceEnabled: false`. Stale revisions and HTTP failures get up to eight propagation attempts; invalid metadata, enabled inference, malformed bodies, and transport failures fail visibly. The Actions summary records URL, revision/version tag, and UTC check time. Preserve the Wrangler version ID in deploy logs alongside that receipt.
+The final step makes only credential-free `GET /api/health` requests over HTTPS, refuses redirects, bounds time/body/retries, and checks the exact revision plus the requested inference flag and its matching mode (`agent-demo` or `deterministic-foundation`). Stale revisions, old modes, and HTTP failures get up to eight propagation attempts; invalid/inconsistent metadata, malformed bodies, and transport failures fail visibly. Mode propagation also matters when enabling/disabling the same source SHA. The Actions summary records URL, revision/version tag, requested mode, and UTC check time. Preserve the Wrangler version UUID and mode together: source SHA alone cannot distinguish enabled and disabled deployments of the same code.
 
-This cheap health check does **not** prove assets, model access, Turnstile, persistence/migrations, isolation, or browser behavior. Complete controlled genuine checks from the [plan](plan.md) before calling the demo live or enabling anonymous inference.
+This cheap health check does **not** prove assets, model access, Turnstile, persistence/migrations, isolation, or browser behavior. A live opt-in exposes the existing agent to any verified visitor within the existing daily caps; it is not private or time-limited automatically. Approval must account for that exposure and potential spend. No deployment or model call was authorized as part of implementing this opt-in.
+
+## Controlled first deployed-model check
+
+After review/merge, the account owner may explicitly dispatch and approve a live opt-in. Confirm Workers AI account readiness and usage visibility first; do not approve a plan upgrade or paid overage implicitly. Keep other release dispatches paused during the check.
+
+1. Select the live checkbox on `main`, approve the clearly labeled production job, and confirm the exact revision with `inferenceEnabled: true` and `mode: "agent-demo"`. A failed smoke is not a successful model check or an automatic rollback.
+2. In a normal private browser, select **Gemma + Llama agent**, complete Turnstile, and load only **Staging binding not inherited** (`environment-reference`). No DevTools mode override is needed after a live release. Use only the bundled synthetic evidence, then select **Run agent** once. One integrated turn permits at most one Gemma query plus six Llama decisions; existing global reservations still apply.
+3. Expect an integrated candidate and real read-only tool trace ending in class `environment_config_mismatch`, disposition `developer_action`. Capture a safe summary of deployed revision, class/disposition, tool names, request count, reported usage, and outcome; keep tokens/cookies/nonces/provider bodies out of the report. An error is a failed check, not permission to fall back, retune, switch models, or automatically retry.
+4. Reload and confirm the completed turn remains without another inference request. Open a separate private session and confirm isolation; delete test sessions afterward. Check sanitized request/turn/model/tool events and Workers AI usage in the dashboard. These are new deployed checks, not inferred from earlier REST success.
+5. Dispatch/approve the same main with the live checkbox **unchecked**, then confirm the exact revision, deterministic mode, and `inferenceEnabled: false`. Reload and confirm agent mode is disabled. Record both mode/version receipts, the genuine test outcome (including failures), and any lifecycle checks not completed.
+
+This first known scenario does not complete the other supported/unsupported/follow-up, failure, observability, or alerting release gates. Stop if caps are exhausted; failed/cancelled requests are not refunded and resetting a session must not reset the global ledger.
 
 ## Failure, rollback, and kill switch
 
@@ -131,6 +159,6 @@ These are real, credentialed production commands, **not** part of local review. 
 
 Rollback changes deployed code/version configuration, **not stored Durable Object data or connected resources**. Cloudflare may prohibit rollback across Durable Object class lifecycle migrations; this project has `v1` session and `v2` controls classes. Even when allowed, older code must understand current session/receipt/budget schemas and assets. Do not assume a rollback reverses a migration or daily reservations. If compatibility is uncertain or rollback is prohibited, use a reviewed forward fix retaining both classes/state; do not delete namespaces or the global budget actor.
 
-Inference is already disabled in this release path. If a later approved release enables it, the emergency action must make the effective flag false and verify health; a dashboard edit can be overwritten by the next source deployment. A known-good disabled version or reviewed false-flag forward fix is preferable to an unverified dashboard-only change. Cancellation/reset cannot guarantee that already-started model billing stops.
+To disable inference through the normal protected path, dispatch current `main` with the live checkbox **unchecked**, approve it, and verify exact-revision health with inference false. This requires checks/approval/deployment and is not instantaneous. For an approved urgent response, a known-good compatible **disabled** Worker version or reviewed false-flag forward fix remains available; record its mode as well as UUID. A dashboard-only edit can be overwritten by the next release. Hold other pending live dispatches so they cannot re-enable inference afterward. Cancellation/reset/disablement cannot guarantee that already-started model billing stops.
 
 References: [GitHub deployment controls](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/control-deployments), [Wrangler commands](https://developers.cloudflare.com/workers/wrangler/commands/workers/), [Cloudflare rollback limits](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/), [least-privilege plan](plan.md#4-least-privilege-credentials-and-account-changes).

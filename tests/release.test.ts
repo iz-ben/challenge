@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   currentRelease,
+  releaseInferenceEnabled,
   releaseTarget,
   smokeRelease,
 } from "../scripts/release";
@@ -15,6 +16,15 @@ const health = {
 };
 
 describe("production release guards", () => {
+  it("requires an explicit, exact inference selection instead of accepting truthy strings", () => {
+    expect(releaseInferenceEnabled("false")).toBe(false);
+    expect(releaseInferenceEnabled("true")).toBe(true);
+    for (const raw of [undefined, "", "TRUE", "1", " false "])
+      expect(() => releaseInferenceEnabled(raw)).toThrow(
+        "RELEASE_INFERENCE_ENABLED must be exactly true or false",
+      );
+  });
+
   it("rejects credentials, non-HTTPS/non-demo targets and invalid revisions before fetching", () => {
     for (const target of [
       "http://workers-triage.demo-account.workers.dev",
@@ -72,7 +82,7 @@ describe("production release guards", () => {
       )
       .mockResolvedValueOnce(Response.json(health));
     const pause = vi.fn(async () => {});
-    await smokeRelease(url, revision, request, pause);
+    await smokeRelease(url, revision, false, request, pause);
     expect(pause).toHaveBeenCalledTimes(2);
     expect(request).toHaveBeenCalledTimes(3);
     for (const [target, options] of request.mock.calls) {
@@ -93,18 +103,60 @@ describe("production release guards", () => {
         Response.json({ ...health, revision: "b".repeat(40) }),
       );
     const pause = vi.fn(async () => {});
-    await expect(smokeRelease(url, revision, request, pause)).rejects.toThrow(
-      "after 8 attempts",
-    );
+    await expect(
+      smokeRelease(url, revision, false, request, pause),
+    ).rejects.toThrow("after 8 attempts");
     expect(request).toHaveBeenCalledTimes(8);
     expect(pause).toHaveBeenCalledTimes(7);
     request.mockRejectedValueOnce(new TypeError("Scripted network failure"));
-    await expect(smokeRelease(url, revision, request, pause)).rejects.toThrow(
-      "Scripted network failure",
-    );
+    await expect(
+      smokeRelease(url, revision, false, request, pause),
+    ).rejects.toThrow("Scripted network failure");
   });
 
-  it("does not accept enabled inference, malformed JSON, or oversized responses", async () => {
+  it("waits for requested inference mode changes even at the same source revision", async () => {
+    const enabled = {
+      ...health,
+      mode: "agent-demo",
+      inferenceEnabled: true,
+    };
+    for (const inferenceEnabled of [true, false]) {
+      const request = vi
+        .fn<typeof fetch>()
+        .mockResolvedValueOnce(
+          Response.json(inferenceEnabled ? health : enabled),
+        )
+        .mockResolvedValueOnce(
+          Response.json(inferenceEnabled ? enabled : health),
+        );
+      const pause = vi.fn(async () => {});
+      await smokeRelease(url, revision, inferenceEnabled, request, pause);
+      expect(request).toHaveBeenCalledTimes(2);
+      expect(pause).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it("never accepts a release with the opposite inference mode", async () => {
+    for (const inferenceEnabled of [true, false]) {
+      const request = vi.fn<typeof fetch>().mockImplementation(async () =>
+        Response.json({
+          ...health,
+          mode: inferenceEnabled ? "deterministic-foundation" : "agent-demo",
+          inferenceEnabled: !inferenceEnabled,
+        }),
+      );
+      const pause = vi.fn(async () => {});
+      await expect(
+        smokeRelease(url, revision, inferenceEnabled, request, pause),
+      ).rejects.toThrow(
+        `inference is not confirmed ${inferenceEnabled ? "enabled" : "disabled"}`,
+      );
+      expect(request).toHaveBeenCalledTimes(8);
+      expect(pause).toHaveBeenCalledTimes(7);
+    }
+  });
+
+  it("rejects inconsistent health, malformed JSON, or oversized responses", async () => {
     const request = vi.fn<typeof fetch>();
     for (const response of [
       Response.json({ ...health, inferenceEnabled: true }),
@@ -112,16 +164,16 @@ describe("production release guards", () => {
       Response.json({ status: "ok", revision }),
     ]) {
       request.mockResolvedValueOnce(response);
-      await expect(smokeRelease(url, revision, request)).rejects.toThrow(
-        "inference is not confirmed disabled",
+      await expect(smokeRelease(url, revision, false, request)).rejects.toThrow(
+        "Health metadata is invalid or inconsistent",
       );
     }
     request.mockResolvedValueOnce(new Response("<html>Error</html>"));
-    await expect(smokeRelease(url, revision, request)).rejects.toThrow(
+    await expect(smokeRelease(url, revision, false, request)).rejects.toThrow(
       "not valid JSON",
     );
     request.mockResolvedValueOnce(new Response("x".repeat(16385)));
-    await expect(smokeRelease(url, revision, request)).rejects.toThrow(
+    await expect(smokeRelease(url, revision, false, request)).rejects.toThrow(
       "exceeds 16 KiB",
     );
   });

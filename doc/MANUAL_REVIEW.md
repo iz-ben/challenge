@@ -2,9 +2,19 @@
 
 Run commands from the repository root; code and artifact paths below are relative to it. See the [delivery plan](plan.md) for account setup.
 
-The current milestone is **Turnstile Siteverify redirect fix review** below. Earlier milestone instructions remain for reproducibility.
+The current milestone is **Opt-in live deployment review** below. Earlier milestone instructions remain for reproducibility.
 
-Gemma is selected for a curated synthetic demo, with no customer usage expected. Six known REST agent flows passed. The disabled-inference CLI bootstrap, basic genuine HTTPS/session checks, and first reviewer-approved GitHub release passed; real-widget/deployed-inference checks remain unfinished. Historical research and initial release failures are preserved.
+Gemma is selected for a curated synthetic demo, with no customer usage expected. Six known REST agent flows passed. Disabled-inference releases passed, and the user accepted real widget verification after the loader/Siteverify fixes. Deployed inference and remaining browser/lifecycle/observability checks are unfinished. Historical research and initial release failures are preserved.
+
+## Opt-in live deployment review
+
+1. Compare `feat/opt-in-live-deployment` against merged `main`. The user selected an explicit manual live opt-in rather than a new private fixture endpoint. This milestone authorizes implementation only: no deployment, model spend, plan upgrade, new secret, or public AI activation occurred.
+2. Inspect `.github/workflows/deploy.yml`: `enable_inference` is a boolean checkbox defaulting false, with billable/anonymous wording. Both the run and production-job names reveal the mode before approval. Main-only dispatch, protected environment, credential isolation, fixed concurrency without active cancellation, immutable checkout, and stale-main preflight must remain unchanged.
+3. Trace the same requested mode through preflight, the quoted Wrangler variable override, and health/receipt generation. Missing/malformed `RELEASE_INFERENCE_ENABLED` fails; source Wrangler config remains false. There is no stored default that silently enables the next dispatch.
+4. Run `npm run check` and regenerate types without drift. Focused tests are `npm test -- tests/release.test.ts`. Check both true-to-false and false-to-true same-SHA propagation, rejection after bounded wrong-mode retries, inconsistent flag/mode rejection, exact-SHA enforcement, and credential-free health-only fetches. No genuine provider request belongs in these tests.
+5. Read the [Turnstile acceptance receipt](DEPLOYMENT.md#turnstile-verification-acceptance-2026-12-01). The live fix is `7454df4`, with user-reported manual testing OK and independently confirmed inference false. Do not invent grant timestamps, reload/reset results, dashboard inspection, or model evidence.
+6. Merge the reviewed change; do not treat that merge or passing CI as deployment authorization. When separately approved, follow the [controlled first deployed-model check](DEPLOYMENT.md#controlled-first-deployed-model-check): one known synthetic staging turn, safe model/tool/usage evidence, lifecycle/log checks, then an explicitly unchecked deployment to turn inference off again.
+7. Live mode is anonymous after Turnstile, not a private test window. It does not expire automatically. Budget reservations, replay protection, ownership, strict verification, and read-only routing are unchanged. Confirm usage visibility and keep the disable-again release ready. Record mode plus Worker version UUID because enabled/disabled versions can share a source SHA. A health success alone does not establish a working model or a completed live release.
 
 ## Turnstile Siteverify redirect fix review
 
