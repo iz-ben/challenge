@@ -24,6 +24,10 @@ These requests made no AI or Siteverify calls. A 200 challenge proves the config
 
 The standard UI intentionally keeps agent mode disabled while inference is false, so this configuration milestone cannot itself prove the real widget/browser flow. Do not enable public inference just to render a widget. Controlled real-widget verification, separately approved deployed-model checks, and browser/observability release gates remain pending.
 
+The user subsequently selected a one-off private-browser check using the existing widget code, with only a temporary local selector override and a form-submit blocker. Its first attempt failed with Turnstile's instruction to remove async/defer before using `turnstile.ready()`. This is a loader failure, not evidence that the sitekey/secret pair is wrong.
+
+The source fix sets `script.async = false` before insertion; no `defer` attribute is set. The browser mock now rejects the same incompatible loading pattern. No new UI/page or server bypass is added. Merge/deploy the fix through the usual protected workflow, then repeat the [manual check](MANUAL_REVIEW.md#one-off-real-widget-check). Genuine verification/grant restoration/reset remain unconfirmed; preserve the failed attempt alongside any later success.
+
 ## Protected release receipt (2026-11-30)
 
 | Field | Observed value |

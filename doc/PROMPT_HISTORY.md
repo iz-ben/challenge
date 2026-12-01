@@ -209,3 +209,27 @@ User-supplied public sitekey:
 ```text
 merged/ https://github.com/iz-ben/challenge/actions/runs/46470574311
 ```
+
+## 27. One-off real widget verification after metadata receipt merge
+
+```text
+next
+```
+
+Chosen verification path:
+
+```text
+Use a one-off manual browser check; no new UI
+```
+
+First browser-check form response:
+
+```text
+remove aync/defer from turnstile api.js
+```
+
+The reload/reset fields repeated the visible error instead of confirming success:
+
+```text
+Uncaught TurnstileError: [Cloudflare Turnstile] Remove async/defer from the Turnstile api.js script tag before using turnstile.ready()
+```

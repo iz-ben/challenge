@@ -140,7 +140,8 @@ async function loadTurnstile() {
     script = document.createElement("script");
     script.src =
       "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-    script.async = true;
+    // Dynamic scripts default to async, which Turnstile.ready() rejects.
+    script.async = false;
     script.addEventListener("error", fail, { once: true });
     script.addEventListener("load", ready, { once: true });
     document.head.append(script);
