@@ -261,3 +261,23 @@ this is a blocker. check the latest tuernatile docs to verify our setuo is corre
 ```text
 the issue is in the /verify endpoint. turnstile verification is unavailable
 ```
+
+## 32. Manual verification acceptance
+
+```text
+looks good .amual testing ok
+```
+
+## 33. Opt-in live deployment
+
+```text
+next
+```
+
+Verification-path form response:
+
+```text
+opt-in-live-deploy
+```
+
+The selected option was to implement an explicit manual deployment opt-in for the existing anonymous Turnstile-protected agent. The form stated that this implementation step would not deploy or make billable model calls.

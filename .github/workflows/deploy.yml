@@ -1,7 +1,14 @@
 name: Deploy production
+run-name: Deploy ${{ inputs.enable_inference && 'live agent (billable)' || 'preview (inference off)' }} by @${{ github.actor }}
 
 on:
   workflow_dispatch:
+    inputs:
+      enable_inference:
+        description: Enable anonymous Turnstile-protected AI (billable; leave off for preview or kill switch)
+        type: boolean
+        required: true
+        default: false
 
 permissions:
   contents: read
@@ -31,6 +38,7 @@ jobs:
         run: npm run types && git diff --exit-code -- worker-configuration.d.ts
 
   deploy:
+    name: Deploy ${{ inputs.enable_inference && 'live agent (billable)' || 'preview (inference off)' }}
     needs: check
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -43,6 +51,7 @@ jobs:
       cancel-in-progress: false
     env:
       DEMO_URL: ${{ vars.DEMO_URL }}
+      RELEASE_INFERENCE_ENABLED: ${{ inputs.enable_inference && 'true' || 'false' }}
       WRANGLER_SEND_METRICS: "false"
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -59,7 +68,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: npm run release:preflight
-      - name: Deploy the reviewed commit with inference disabled
+      - name: Deploy the reviewed commit with the requested inference mode
         if: steps.release.outputs.current == 'true'
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -67,7 +76,7 @@ jobs:
         run: |
           : "${CLOUDFLARE_ACCOUNT_ID:?Configure the production account ID secret.}"
           : "${CLOUDFLARE_API_TOKEN:?Configure the production Worker Editor token secret.}"
-          npm run deploy -- --var "REVISION:$GITHUB_SHA" "INFERENCE_ENABLED:false" \
+          npm run deploy -- --var "REVISION:$GITHUB_SHA" "INFERENCE_ENABLED:$RELEASE_INFERENCE_ENABLED" \
             --tag "$GITHUB_SHA" --message "GitHub Actions run $GITHUB_RUN_ID"
       - name: Check HTTPS health and publish release receipt
         if: steps.release.outputs.current == 'true'

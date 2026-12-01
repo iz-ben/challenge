@@ -7,11 +7,22 @@ const revisionSchema = z.string().regex(/^[0-9a-f]{40}$/);
 const healthSchema = z
   .object({
     status: z.literal("ok"),
-    mode: z.literal("deterministic-foundation"),
-    inferenceEnabled: z.literal(false),
+    mode: z.enum(["deterministic-foundation", "agent-demo"]),
+    inferenceEnabled: z.boolean(),
     revision: revisionSchema,
   })
-  .strict();
+  .strict()
+  .refine(
+    (health) =>
+      health.mode ===
+      (health.inferenceEnabled ? "agent-demo" : "deterministic-foundation"),
+  );
+
+export function releaseInferenceEnabled(raw: string | undefined): boolean {
+  if (raw !== "true" && raw !== "false")
+    throw new Error("RELEASE_INFERENCE_ENABLED must be exactly true or false.");
+  return raw === "true";
+}
 
 export function releaseTarget(rawUrl: string, revision: string): URL {
   if (!revisionSchema.safeParse(revision).success)
@@ -110,6 +121,7 @@ export async function currentRelease(
 export async function smokeRelease(
   rawUrl: string,
   revision: string,
+  inferenceEnabled: boolean,
   request: typeof fetch = fetch,
   pause: () => Promise<void> = () =>
     new Promise((resolve) => setTimeout(resolve, 2000)),
@@ -129,11 +141,12 @@ export async function smokeRelease(
     } else {
       const health = healthSchema.safeParse(await boundedJson(response));
       if (!health.success)
-        throw new Error(
-          "Health metadata is invalid or inference is not confirmed disabled.",
-        );
-      if (health.data.revision === revision) return;
-      reason = "the expected revision has not propagated";
+        throw new Error("Health metadata is invalid or inconsistent.");
+      if (health.data.revision !== revision)
+        reason = "the expected revision has not propagated";
+      else if (health.data.inferenceEnabled !== inferenceEnabled)
+        reason = `inference is not confirmed ${inferenceEnabled ? "enabled" : "disabled"}`;
+      else return;
     }
     console.warn(`Release health attempt ${attempt}/8 failed: ${reason}.`);
     if (attempt === 8)
@@ -146,6 +159,9 @@ async function main(): Promise<void> {
   const revision = process.env.GITHUB_SHA ?? "";
   const rawUrl = process.env.DEMO_URL ?? "";
   const target = releaseTarget(rawUrl, revision);
+  const inferenceEnabled = releaseInferenceEnabled(
+    process.env.RELEASE_INFERENCE_ENABLED,
+  );
   const command = process.argv[2];
   if (command === "preflight") {
     if (process.env.GITHUB_REF !== "refs/heads/main")
@@ -177,6 +193,10 @@ async function main(): Promise<void> {
     const summary = process.env.GITHUB_STEP_SUMMARY;
     if (!output || !summary)
       throw new Error("GitHub output files are required.");
+    await appendFile(
+      summary,
+      `\n**Requested production inference:** \`${inferenceEnabled}\`. ${inferenceEnabled ? "Anonymous Turnstile-verified visitors can make billable requests within the existing demo caps. Health verification alone does not establish model readiness." : "Deterministic preview only; new inference requests are disabled."}\n`,
+    );
     await appendFile(output, `current=${current}\n`);
     if (!current) {
       console.warn("Skipping superseded commit; no deployment was attempted.");
@@ -188,10 +208,10 @@ async function main(): Promise<void> {
   } else if (command === "smoke") {
     const summary = process.env.GITHUB_STEP_SUMMARY;
     if (!summary) throw new Error("GitHub summary file is required.");
-    await smokeRelease(rawUrl, revision);
+    await smokeRelease(rawUrl, revision, inferenceEnabled);
     await appendFile(
       summary,
-      `\n**Deployed and health-verified (inference disabled)**\n\nURL: ${target.origin}\n\nRevision/version tag: \`${revision}\`\n\nChecked: ${new Date().toISOString()}\n\nThe Worker version ID is in the Wrangler deploy step logs. This GET-only receipt does not verify AI, Turnstile, Durable Object persistence, or browser flows.\n`,
+      `\n**Deployed and health-verified (inference ${inferenceEnabled ? "enabled; billable public demo" : "disabled"})**\n\nURL: ${target.origin}\n\nRevision/version tag: \`${revision}\`\n\nInference enabled: \`${inferenceEnabled}\`\n\nChecked: ${new Date().toISOString()}\n\nThe Worker version ID is in the Wrangler deploy step logs. The same source SHA can have enabled and disabled versions; record the mode and version UUID together. This GET-only receipt does not verify AI responses, Turnstile, Durable Object persistence, or browser flows.\n`,
     );
   } else {
     throw new Error("Use release.ts preflight or smoke.");
