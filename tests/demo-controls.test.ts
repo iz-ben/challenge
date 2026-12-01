@@ -137,6 +137,45 @@ describe("global demo controls", () => {
     });
   });
 
+  it("uses a Workers-compatible request and refuses provider redirects", async () => {
+    await runInDurableObject(controls(), async (instance) => {
+      const challenge = crypto.randomUUID();
+      const options = vi
+        .spyOn(instance, "turnstileOptions")
+        .mockReturnValue(configuration);
+      const requests: Request[] = [];
+      let response = Response.json(success(challenge));
+      const fetcher = vi
+        .spyOn(globalThis, "fetch")
+        .mockImplementation((input, init) => {
+          requests.push(new Request(input, init));
+          return Promise.resolve(response);
+        });
+      try {
+        expect(
+          await instance.verifyChallenge("valid-runtime-token", challenge),
+        ).toEqual({ value: true });
+        expect(requests[0]?.redirect).toBe("manual");
+        for (const status of [302, 307, 308]) {
+          response = new Response(null, {
+            status,
+            headers: { location: "https://other.example/siteverify" },
+          });
+          expect(
+            await instance.verifyChallenge(`redirect-${status}`, challenge),
+          ).toMatchObject({ status: 503 });
+        }
+        expect(fetcher).toHaveBeenCalledTimes(4);
+        expect(requests.every((request) => request.redirect === "manual")).toBe(
+          true,
+        );
+      } finally {
+        options.mockRestore();
+        fetcher.mockRestore();
+      }
+    });
+  });
+
   it("claims tokens globally before validation, rejects rapid reuse, and caps failed verification attempts", async () => {
     await runInDurableObject(controls(), async (instance, state) => {
       const challenge = crypto.randomUUID();
@@ -178,7 +217,7 @@ describe("global demo controls", () => {
           "https://challenges.cloudflare.com/turnstile/v0/siteverify",
         );
         expect(fetcher.mock.calls[0]?.[1]).toMatchObject({
-          redirect: "error",
+          redirect: "manual",
           method: "POST",
           signal: expect.any(AbortSignal),
         });

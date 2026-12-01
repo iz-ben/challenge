@@ -233,3 +233,31 @@ The reload/reset fields repeated the visible error instead of confirming success
 ```text
 Uncaught TurnstileError: [Cloudflare Turnstile] Remove async/defer from the Turnstile api.js script tag before using turnstile.ready()
 ```
+
+## 28. CSP investigation
+
+```text
+verify csp vialtion corresponding to connect-src set to self
+```
+
+```text
+normal?lang=auto:1 Connecting to 'data:,' violates the following Content Security Policy directive: "connect-src 'self' https://hagen.challenges.cloudflare.com https://brunhild.challenges.cloudflare.com https://*.alg13.dnstest.challenges.cloudflare.com https://*.mldsa44.dnstest.challenges.cloudflare.com https://dnstest.dev https://ca2.cloudflarecaptcha.com https://ca1.cloudflarecaptcha.com". The action has been blocked
+```
+
+## 29. Live browser diagnostics
+
+```text
+use playwright to verify the errors
+```
+
+## 30. Official Turnstile documentation audit
+
+```text
+this is a blocker. check the latest tuernatile docs to verify our setuo is correst https://developers.cloudflare.com/turnstile/get-started/client-side-rendering/
+```
+
+## 31. Backend verification failure
+
+```text
+the issue is in the /verify endpoint. turnstile verification is unavailable
+```

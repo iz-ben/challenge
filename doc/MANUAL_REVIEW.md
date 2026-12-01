@@ -2,9 +2,17 @@
 
 Run commands from the repository root; code and artifact paths below are relative to it. See the [delivery plan](plan.md) for account setup.
 
-The current milestone is **Turnstile ready loader fix review** below. Earlier milestone instructions remain for reproducibility.
+The current milestone is **Turnstile Siteverify redirect fix review** below. Earlier milestone instructions remain for reproducibility.
 
 Gemma is selected for a curated synthetic demo, with no customer usage expected. Six known REST agent flows passed. The disabled-inference CLI bootstrap, basic genuine HTTPS/session checks, and first reviewer-approved GitHub release passed; real-widget/deployed-inference checks remain unfinished. Historical research and initial release failures are preserved.
+
+## Turnstile Siteverify redirect fix review
+
+1. Compare `fix/turnstile-siteverify-redirect` against merged `main`. The user reported `/api/session/verify` returning **Turnstile verification is unavailable.** This is a backend Siteverify failure, distinct from the earlier loader error and provider iframe's `data:,` CSP warning.
+2. The Worker pins compatibility date `2026-11-30`, without `fetch_redirect_error`. [Workers request documentation](https://developers.cloudflare.com/workers/runtime-apis/request/#options) says `redirect: "error"` throws before sending a request unless that flag is enabled or the date is at least `2026-12-22`. The previous Siteverify request used that unsupported mode. A regression test constructing the outbound request in the actual Workers runtime reproduced a `TypeError` and the exact 503 response before the fix; old fetch-only mocks bypassed request construction and missed it.
+3. The fix uses supported `redirect: "manual"` instead of changing the compatibility date or adding runtime flags. The existing `response.ok` guard rejects redirect responses; the secret/token must never be forwarded to a redirect target. The fixed HTTPS URL, five-second timeout, no-retry behavior, strict hostname/action/nonce/freshness checks, replay claims, budgets, and disabled inference remain unchanged. No CSP or browser UI changes belong to this fix.
+4. Run `npm run check` and regenerate types without drift. The new regression exercises native request construction before returning mocked provider responses, accepts valid verification evidence, and rejects 302/307/308 redirects with one fetch each. It makes no real Siteverify or model calls. The Node-only release script's `redirect: "error"` remains valid and is deliberately unchanged.
+5. After merge, deploy through the protected manual main workflow and confirm the exact revision with inference false. Repeat the one-off normal-browser procedure below with a fresh widget token: tokens from failed requests were already claimed and cannot be reused. A successful current grant, identical grant after reload, and deletion/401 are still required before declaring real verification complete. This source fix is not itself a deployment receipt or proof that the dashboard allowlist and key pair are correct.
 
 ## Turnstile ready loader fix review
 
@@ -19,7 +27,9 @@ Gemma is selected for a curated synthetic demo, with no customer usage expected.
 
 The user selected a manual browser check, **not a new application mode or page**. This uses the already-deployed widget and verification handlers. It temporarily overrides only the browser's disabled mode option, with a submit blocker as extra protection. The server inference flag, authorization checks, budgets, and deployed code remain unchanged.
 
-**First user-executed attempt failed:** `Remove async/defer from the Turnstile api.js script tag before using turnstile.ready()`. No successful grant, reload restoration, or cleanup evidence was supplied. The source loader fix must be merged/deployed before retrying; this failure does not establish a key/secret mismatch.
+**First user-executed attempt failed:** `Remove async/defer from the Turnstile api.js script tag before using turnstile.ready()`. The loader fix subsequently deployed at `d8ca8f3d3d21da2d46dcc2bf490429b1044f673c`; live browser diagnostics confirmed async/defer false and widget rendering without that application error. The user then reported the backend verification failure described above. No successful grant/reload evidence was supplied. The redirect fix must be merged/deployed before retrying; neither failure establishes a key/secret mismatch.
+
+[Cloudflare's testing guidance](https://developers.cloudflare.com/turnstile/troubleshooting/testing/) says Playwright is detected as a bot. Prior live headless diagnostics also deliberately blocked verification POSTs; they were not real-human pass/fail checks. Use the normal-browser procedure below rather than weakening checks or broadening the parent's CSP to address an iframe policy.
 
 A real solve can consume a daily Siteverify reservation; no model call is needed. Use a fresh private browser window with no customer evidence. Do not use dummy keys, bypass browser protections, or paste tokens/cookies/nonces into chat.
 

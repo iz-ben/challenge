@@ -235,7 +235,7 @@ export class DemoControls extends DurableObject<Env> {
         "https://challenges.cloudflare.com/turnstile/v0/siteverify",
         {
           method: "POST",
-          redirect: "error",
+          redirect: "manual",
           signal: AbortSignal.timeout(5000),
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
