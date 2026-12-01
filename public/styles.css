@@ -31,6 +31,17 @@ h4 {
   font-size: 0.8rem;
   letter-spacing: 0.08em;
 }
+.workspace-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+  font-size: 0.9rem;
+}
+.workspace-nav [aria-current] {
+  color: #172333;
+  font-weight: 600;
+}
 aside {
   border-left: 4px solid #e77721;
   padding: 1rem;

@@ -16,7 +16,9 @@ npm ci
 npm run dev
 ```
 
-Open the localhost URL printed by Wrangler. Default **Deterministic preview** makes no AI or Turnstile calls. Load a sanitized example, select **Inspect evidence**, and update the input to answer questions. Chronological history and sanitized evidence survive reloads; **Delete session** clears stored evidence and the form.
+Open the localhost URL printed by Wrangler. `/` is the chat-first workspace; `/workbench/` preserves the full evidence-focused interface. Both use the same cookie-owned session and saved turns. Locally, **Deterministic preview** makes no AI or Turnstile calls. Load a sanitized case and select **Inspect evidence**, or type an error and attach a redacted configuration under **Deployment context**.
+
+On the conversation page, **New conversation** deletes the current session and evidence; on the workbench, use **Delete session**. Navigation between the pages does not create, copy, or reset the session. Saved evidence/history restore after reload, but the conversation composer clears completed messages rather than resubmitting them.
 
 The `local` Wrangler environment intentionally has no AI binding. The production configuration declares `AI`, but inference remains disabled. The missing-local-AI warning is expected; no Cloudflare credentials are needed locally or in tests.
 
@@ -45,6 +47,7 @@ npm run eval
 - A bundled genuine reference index, bounded Gemma candidates, per-step Llama decision schemas, and preserved real-agent walkthrough results.
 - Cookie-owned Turnstile challenges, one-hour inference authorization, global token-replay protection, per-session throttling, and atomic daily inference reservations.
 - Mode-aware known scenarios, gated HTTP chat, structured follow-ups, chronological mixed history, candidate/tool/usage provenance, and copy/download admin summaries.
+- A responsive conversation-first home with message bubbles, example cases, a context disclosure, and expandable evidence/tool details; the original interface remains at `/workbench/`.
 - Credential-free GitHub Actions CI; commits do not deploy.
 - A main-only manual production workflow with checks, protected-environment wiring, serialized/stale-release guards, default-disabled inference with explicit billable live opt-in, and exact-mode/revision no-AI HTTPS health receipts. Disabled releases passed; live opt-in remains unexercised. Initial credential and widget failures are preserved in the runbook.
 
@@ -125,7 +128,9 @@ Production Wrangler contains the real public `TURNSTILE_SITE_KEY` and exact `TUR
 
 The normal UI disables agent mode while inference is false. The user selected a [one-off manual widget check](doc/MANUAL_REVIEW.md#one-off-real-widget-check), not a new UI mode. Its initial loader failure and subsequent unsupported `redirect: "error"` backend failure remain documented alongside the user's successful retest. Parent CSP was not broadened. Public inference remains off until a separately approved live opt-in.
 
-With authorized inference enabled, select **Gemma + Llama agent**. The UI loads the official widget only in that mode, sends its token separately from evidence, and waits for server verification. Load one of six known scenarios, select **Run agent**, then update structured fields and add an explicitly unverified follow-up. History shows candidate/abstention, reference provenance, read-only tools, evidence/routing, and actual usage separately from reservations. Reload restores memory and asks the server whether verification is still current; reset revokes access and blocks late UI updates. Summary exports contain only the server-sanitized report.
+When the server enables inference, a fresh conversation defaults to **Gemma + Llama agent**; existing sessions restore the most recent saved turn's mode. A disabled server always keeps the UI in preview, and a restored preview does not load Turnstile even if AI becomes available. The workbench retains its preview-first behavior for new sessions. The official widget loads only in agent mode, sends its token separately from evidence, and waits for server verification.
+
+Load a known scenario and select **Send message** on `/` or **Run agent** on `/workbench/`. A chat message supplies the error when none is attached; otherwise it is an unverified follow-up. Preview messages update the error instead of invoking a conversational model. Both interfaces still require an error and redacted configuration: this is not a new general-purpose/free-text support agent, and follow-ups never silently replace structured facts. Expand **Deployment context** when facts change. Candidate/abstention, provenance, read-only tool sequence, usage, and official sources remain available under each response's **Evidence and read-only checks**. Exports contain only the server-sanitized report. Reload restores history/authorization; reset revokes access and blocks late updates.
 
 | Guard | Default |
 | --- | --- |
@@ -139,7 +144,7 @@ With authorized inference enabled, select **Gemma + Llama agent**. The UI loads 
 
 Limit exhaustion returns explicit errors with retry information; metadata-only reservation/rejection and 80%-threshold events support monitoring. There is no public budget-reset endpoint. The separate approved REST evaluation CLI does not use the hosted budget. `/api/chat` remains 503 in the source/default and currently deployed disabled mode; a later explicitly approved live opt-in changes that runtime mode only.
 
-**Browser evidence:** `npm run test:browser` includes a real local deterministic-UI/Durable Object persistence/reset/export flow and four browser tests with mocked API/widget/agent responses. These verify UI behavior, not genuine model or deployed-widget quality. HTTP tests separately exercise the real handler/session with scripted providers. Only Chromium is currently automated. Earlier REST measurements remain unchanged.
+**Browser evidence:** `npm run test:browser` covers real local deterministic/DO flows on both pages, shared navigation/persistence/reset, mobile width, and mocked agent/widget flows including first-message transport retries, unverified follow-ups, escaping, and restored turns. These verify UI behavior, not genuine model or deployed-widget quality. HTTP tests separately exercise the real handler/session with scripted providers. Only Chromium is currently automated. Earlier REST measurements remain unchanged.
 
 ## AI-assisted development evidence
 

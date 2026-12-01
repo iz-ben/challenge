@@ -5,6 +5,8 @@ const mode = document.querySelector("#mode");
 const submit = document.querySelector("#run-diagnostic");
 const verificationStatus = document.querySelector("#verification-status");
 const widgetContainer = document.querySelector("#turnstile-widget");
+const conversationView = document.body.dataset.view === "conversation";
+const contextPanel = document.querySelector("#deployment-context");
 let initialized = false;
 let sessionReady = false;
 let busy = false;
@@ -46,21 +48,40 @@ function showError(error) {
 function updateControls() {
   mode.disabled = busy || !initialized;
   document.querySelector("#verification").hidden = mode.value !== "agent";
-  document.querySelector("#follow-up").hidden = mode.value !== "agent";
+  document.querySelector("#follow-up").hidden =
+    !conversationView && mode.value !== "agent";
   for (const field of form.querySelectorAll("input, textarea, select"))
     field.disabled = busy || !initialized;
-  form.elements.namedItem("message").disabled = busy || mode.value !== "agent";
+  form.elements.namedItem("message").disabled =
+    busy || !initialized || (!conversationView && mode.value !== "agent");
   submit.disabled =
     busy ||
     !initialized ||
     (mode.value === "agent" && verifiedUntil <= Date.now());
   submit.textContent =
-    mode.value === "agent" ? "Run agent" : "Inspect evidence";
+    mode.value === "agent"
+      ? conversationView
+        ? "Send message"
+        : "Run agent"
+      : "Inspect evidence";
   document.querySelector("#verify").disabled = busy;
   document.querySelector("#delete-session").disabled = resetting;
   for (const button of document.querySelectorAll("#fixtures button"))
     button.disabled = busy;
   form.setAttribute("aria-busy", String(busy));
+  if (conversationView) {
+    document.querySelector("#mode-notice").textContent =
+      mode.value === "agent"
+        ? "Gemma + Llama / Verification required"
+        : "Preview / No AI calls";
+    document.querySelector("#composer-help").textContent =
+      mode.value !== "agent"
+        ? "Preview is not live AI. Your message updates the error; attach a redacted configuration or load a case."
+        : turns().length
+          ? "Follow-ups are unverified reports. Update Deployment context when facts change."
+          : "Your first message can supply the error. Attach a redacted configuration or load a case.";
+    return;
+  }
   document.querySelector("#mode-notice").textContent =
     mode.value === "agent"
       ? "Gemma + Llama agent. Inference consumes a capped demo allowance; classification is only a candidate."
@@ -237,24 +258,67 @@ function turns() {
 
 function render() {
   history.replaceChildren();
-  for (const turn of turns()) {
+  const saved = turns();
+  if (conversationView) {
+    document.querySelector("#welcome").hidden = saved.length > 0;
+    document.querySelector("#example-picker").open = saved.length === 0;
+  }
+  for (const turn of saved) {
     const report = turn.report;
+    if (conversationView) {
+      const message = document.createElement("div");
+      message.className = "user-message";
+      const author = document.createElement("span");
+      author.className = "message-author";
+      author.textContent = turn.message ? "You / Unverified follow-up" : "You";
+      const text = document.createElement("p");
+      text.textContent = turn.message || turn.input.error;
+      message.append(author, text);
+      history.append(message);
+    }
     const card = document.createElement("article");
     card.dataset.mode = report.mode;
+    if (conversationView) {
+      card.className = "assistant-message";
+      const author = document.createElement("span");
+      author.className = "message-author";
+      author.textContent = "Workers Triage";
+      card.append(author);
+    }
     const heading = document.createElement("h3");
     heading.textContent = report.title;
     const badge = document.createElement("p");
     badge.className = "badge";
-    badge.textContent = `${report.issueClass} / ${report.disposition} / ${report.mode}`;
+    badge.textContent = conversationView
+      ? `${report.mode === "agent" ? "Gemma + Llama agent" : "Deterministic preview (no AI)"} / ${report.disposition.replaceAll("_", " ")}`
+      : `${report.issueClass} / ${report.disposition} / ${report.mode}`;
     card.append(heading, badge);
-    list(card, "Submitted error", [turn.input.error]);
-    if (turn.message)
-      list(card, "Follow-up (unverified user report)", [turn.message]);
-    list(card, "Evidence", report.evidence);
+    let details = card;
+    if (conversationView) {
+      if (report.evidence.length) {
+        const explanation = document.createElement("p");
+        explanation.textContent = report.evidence[0];
+        card.append(explanation);
+      }
+      details = document.createElement("details");
+      details.className = "response-details";
+      const summary = document.createElement("summary");
+      summary.textContent = "Evidence and read-only checks";
+      details.append(summary);
+    } else {
+      list(card, "Submitted error", [turn.input.error]);
+      if (turn.message)
+        list(card, "Follow-up (unverified user report)", [turn.message]);
+      list(card, "Evidence", report.evidence);
+    }
     list(card, "Missing evidence", report.questions);
     list(card, "Recommended steps", report.steps);
+    if (conversationView) {
+      list(details, "Submitted error", [turn.input.error]);
+      list(details, "Evidence", report.evidence);
+    }
     list(
-      card,
+      details,
       "Checks",
       report.observations.map(
         (observation) =>
@@ -263,13 +327,13 @@ function render() {
     );
     if (turn.candidate) {
       const candidate = turn.candidate;
-      list(card, "Classification candidate (not diagnostic authority)", [
+      list(details, "Classification candidate (not diagnostic authority)", [
         candidate.status === "classified"
           ? `${candidate.abstained ? "Gemma abstained" : `Gemma proposed ${candidate.issueClass}`}. Cosine ${candidate.topSimilarity.toFixed(4)}; margin ${candidate.classMargin.toFixed(4)}. Scores are not probabilities.`
           : "Classifier unavailable in this legacy turn.",
       ]);
       if (candidate.status === "classified")
-        list(card, "Candidate provenance", [
+        list(details, "Candidate provenance", [
           `Index: ${candidate.indexGeneratedAt}; corpus ${candidate.corpusHash}.`,
           ...candidate.matches.map(
             (match) =>
@@ -277,7 +341,7 @@ function render() {
           ),
         ]);
       list(
-        card,
+        details,
         "Read-only tool sequence",
         turn.trace.map(
           (entry) =>
@@ -285,7 +349,7 @@ function render() {
         ),
         true,
       );
-      list(card, "Recorded model usage", [
+      list(details, "Recorded model usage", [
         `${turn.modelRequests} Llama decisions; input ${turn.usage.promptTokens ?? "unknown"}, output ${turn.usage.completionTokens ?? "unknown"} tokens.`,
         `Gemma input ${candidate.status === "classified" ? (candidate.promptTokens ?? "unknown") : "unknown"} tokens. Reservations are separate from actual usage.`,
       ]);
@@ -307,7 +371,8 @@ function render() {
       link.rel = "noopener noreferrer";
       sources.append(link, document.createTextNode(" "));
     }
-    card.append(sources);
+    details.append(sources);
+    if (conversationView) card.append(details);
     if (report.escalationSummary) {
       const summary = document.createElement("pre");
       summary.textContent = report.escalationSummary;
@@ -343,11 +408,26 @@ function render() {
 }
 
 function fillEvidence(input, message = "") {
-  for (const [name, value] of Object.entries({ ...input, message })) {
+  for (const [name, value] of Object.entries({
+    ...input,
+    message: conversationView ? "" : message,
+  })) {
     const field = form.elements.namedItem(name);
     if (field) field.value = value;
   }
+  updateContextSummary();
 }
+
+function updateContextSummary() {
+  if (!conversationView) return;
+  document.querySelector("#context-summary").textContent = form.elements
+    .namedItem("configuration")
+    .value.trim()
+    ? "Configuration attached"
+    : "Attach a redacted configuration";
+}
+
+form.addEventListener("input", updateContextSummary);
 
 async function refresh(version = generation, restore = false) {
   const result = await api("/api/session");
@@ -385,7 +465,31 @@ form.addEventListener("submit", async (event) => {
   if (submit.disabled) return;
   const version = generation;
   const selectedMode = mode.value;
-  const { message = "", ...input } = Object.fromEntries(new FormData(form));
+  const { message: draft = "", ...input } = Object.fromEntries(
+    new FormData(form),
+  );
+  let message = draft;
+  if (conversationView) {
+    if (message.trim() && (selectedMode !== "agent" || !input.error.trim())) {
+      input.error = message;
+      message = "";
+    }
+    if (!input.error.trim() || !input.configuration.trim()) {
+      contextPanel.open = true;
+      status.textContent =
+        "Add a deployment error and redacted Wrangler configuration, or load a sanitized case. No diagnosis was requested.";
+      form.elements
+        .namedItem(input.error.trim() ? "configuration" : "message")
+        .focus();
+      return;
+    }
+    if (!form.checkValidity()) {
+      contextPanel.open = true;
+      status.textContent = "Review the highlighted fields before sending.";
+      form.reportValidity();
+      return;
+    }
+  }
   const signature = JSON.stringify({ input, message, mode: selectedMode });
   if (pendingSubmission?.signature !== signature)
     pendingSubmission = { id: crypto.randomUUID(), signature };
@@ -421,6 +525,7 @@ form.addEventListener("submit", async (event) => {
       turn,
     ];
     fillEvidence(turn.input, turn.message);
+    if (conversationView) contextPanel.open = false;
     render();
     try {
       await refresh(version);
@@ -429,6 +534,8 @@ form.addEventListener("submit", async (event) => {
         `The turn was saved, but history refresh failed: ${error.message}`,
       );
     }
+    if (conversationView)
+      history.lastElementChild?.scrollIntoView({ block: "nearest" });
     if (version === generation)
       status.textContent =
         selectedMode === "agent"
@@ -467,8 +574,10 @@ document
       if (sessionReady) await api("/api/session", { method: "DELETE" });
       sessionReady = false;
       state = { turns: [], agentTurns: [] };
-      history.replaceChildren();
+      render();
       form.reset();
+      updateContextSummary();
+      if (conversationView) contextPanel.open = false;
       status.textContent =
         "Session deleted. Load an example; agent mode requires fresh verification.";
     } catch (error) {
@@ -501,11 +610,13 @@ async function initialize() {
   try {
     const health = await api("/api/health");
     mode.querySelector('[value="agent"]').disabled = !health.inferenceEnabled;
+    if (conversationView && health.inferenceEnabled) mode.value = "agent";
     try {
       await refresh(generation, true);
       sessionReady = true;
-      if (health.inferenceEnabled && turns().at(-1)?.report.mode === "agent")
-        mode.value = "agent";
+      const latest = turns().at(-1);
+      if (health.inferenceEnabled && latest)
+        mode.value = latest.report.mode === "agent" ? "agent" : "deterministic";
     } catch (error) {
       if (!(error instanceof ApiError) || error.status !== 401) throw error;
     }

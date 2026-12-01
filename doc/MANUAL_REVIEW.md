@@ -2,9 +2,19 @@
 
 Run commands from the repository root; code and artifact paths below are relative to it. See the [delivery plan](plan.md) for account setup.
 
-The current milestone is **Opt-in live deployment review** below. Earlier milestone instructions remain for reproducibility.
+The current milestone is **Conversation-first home review** below. Earlier milestone instructions remain for reproducibility.
 
 Gemma is selected for a curated synthetic demo, with no customer usage expected. Six known REST agent flows passed. Disabled-inference releases passed, and the user accepted real widget verification after the loader/Siteverify fixes. Deployed inference and remaining browser/lifecycle/observability checks are unfinished. Historical research and initial release failures are preserved.
+
+## Conversation-first home review
+
+1. Compare `feat/conversational-home` against merged `main`. The old page moved to `/workbench/` with navigation back to `/`. The new home is a responsive conversation shell, message timeline, starter cases, and collapsible deployment context. Both use `public/app.js` and the existing cookie-owned APIs, not duplicated sessions or a new chat backend.
+2. Run `npm run check` and regenerate types without drift. Focused UI checks are `npm run test:browser -- --grep conversation`. Existing workbench verification, redaction-safe rendering, budget failures, exports, reset/cancel, and persistence cases still run. New cases cover context validation before diagnosis, first-message mapping/retry identity, unverified follow-ups, cross-page state/reset, restored preview without Turnstile, and mobile overflow. Provider/agent mocks are not live-model evidence.
+3. Use `npm run dev`, with no credentials. At `/`, check the desktop and narrow/mobile layout, keyboard focus, mode label, context disclosure, and privacy/read-only warnings. Submitting only a message must reveal missing configuration without requesting a diagnosis. Load **Staging binding not inherited**, inspect it, and expect a clearly labeled no-AI response with user/error and assistant bubbles. Expand the response's evidence/checks and confirm official sources and exports remain available where applicable.
+4. Open **Evidence workbench**. The saved report and sanitized fields must restore. Return to **Conversation** and reload; history remains while the completed composer is blank. **New conversation** explicitly deletes the existing session and clears both views; it is not an additional parallel conversation. Test without real customer data.
+5. The conversation surface defaults to agent only for a fresh session when health says inference is enabled; saved sessions restore the latest completed mode. Disabled health always uses preview. A restored preview must not load a widget. The workbench keeps its prior preview-first default. No model request starts simply from visiting, loading an example, changing mode, or verifying.
+6. With an already approved live deployment only, complete real Turnstile, attach context or load a known case, and select **Send message**. An initial message can supply an absent error; after evidence exists, messages are unverified follow-ups. Change structured fields for new facts. Preview text updates the error instead of invoking AI. No general-purpose natural-language intake, invented configuration, policy retuning, authorization bypass, or inference enablement was added.
+7. Root and workbench retain the same script/frame/connect CSP. No external fonts/images, frontend dependency, raw HTML rendering, new secret, API, model prompt, or deployment/workflow change belongs to this UI milestone. Local desktop/mobile screenshots and deterministic diagnosis were checked without AI/Turnstile calls; any deployed model, budget, or observability gate remains separately pending.
 
 ## Opt-in live deployment review
 
@@ -43,7 +53,7 @@ The user selected a manual browser check, **not a new application mode or page**
 
 A real solve can consume a daily Siteverify reservation; no model call is needed. Use a fresh private browser window with no customer evidence. Do not use dummy keys, bypass browser protections, or paste tokens/cookies/nonces into chat.
 
-1. Open `https://workers-triage.leobenkim.workers.dev` and wait for startup to finish. Open DevTools on that exact origin. Review and run this snippet; it refuses an enabled-inference server and blocks all diagnostic form submissions in this page:
+1. Open `https://workers-triage.leobenkim.workers.dev/workbench/` and wait for startup to finish. This preserves the original evidence UI after the conversation-home move. Open DevTools on that exact origin. Review and run this snippet; it refuses an enabled-inference server and blocks all diagnostic form submissions in this page:
 
    ```js
    (async () => {
