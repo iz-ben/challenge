@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Evidence workbench | Workers Triage</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <nav class="workspace-nav" aria-label="Workspace">
+          <a href="/">Conversation</a>
+          <a href="/workbench/" aria-current="page">Evidence workbench</a>
+        </nav>
+        <p class="eyebrow">Cloudflare deployment diagnostics</p>
+        <h1>Evidence workbench</h1>
+        <p>Inspect evidence. Find the next safe step.</p>
+      </header>
+      <aside>
+        <strong id="mode-notice">Deterministic preview. Live AI availability is checked on startup.</strong>
+        <p>Synthetic demo, not customer support. Read-only: no account access, deployments, or filed tickets. Never paste real credentials or customer logs. Recognizable secrets are redacted, but detection is not comprehensive. Session evidence expires after seven days of inactivity.</p>
+      </aside>
+      <label for="mode">Diagnostic mode</label>
+      <select id="mode" disabled>
+        <option value="deterministic">Deterministic preview (no AI calls)</option>
+        <option value="agent" disabled>Gemma + Llama agent (requires verification)</option>
+      </select>
+      <section id="verification" aria-labelledby="verification-heading" hidden>
+        <h2 id="verification-heading">Verify this session</h2>
+        <p id="verification-status" role="status" aria-live="polite">Complete Turnstile before starting inference.</p>
+        <div id="turnstile-widget"></div>
+        <button id="verify" type="button" class="secondary">Verify session</button>
+      </section>
+      <section aria-label="Examples">
+        <h2>Try a sanitized case</h2>
+        <div id="fixtures" class="examples"></div>
+      </section>
+      <form id="diagnostic">
+        <label for="error">Deployment error</label>
+        <textarea id="error" name="error" rows="3" required maxlength="8192"></textarea>
+        <label for="configuration">Redacted Wrangler configuration</label>
+        <textarea id="configuration" name="configuration" rows="8" required maxlength="24576" spellcheck="false"></textarea>
+        <div class="fields">
+          <label>Format<select name="format"><option value="jsonc">JSON / JSONC</option><option value="toml">TOML</option></select></label>
+          <label>Deployment command<input name="command" maxlength="1024" placeholder="wrangler deploy --env staging"></label>
+          <label>Wrangler version<input name="wranglerVersion" maxlength="64" placeholder="4.x"></label>
+          <label>Expected binding<input name="expectedBinding" maxlength="128" placeholder="CACHE"></label>
+          <label>Reported permission context<select name="permissionContext"><option value="unknown">Not verified</option><option value="credentials">Credential selection / expiry</option><option value="account_role">Account role limitation</option></select></label>
+        </div>
+        <div id="follow-up" hidden>
+          <label for="message">Follow-up or attempted fix (unverified)</label>
+          <textarea id="message" name="message" rows="3" maxlength="2000" disabled></textarea>
+          <p>Update the structured fields above when providing new facts. Free-text follow-ups are treated as user reports, not verified fixes.</p>
+        </div>
+        <button id="run-diagnostic" type="submit" disabled>Inspect evidence</button>
+        <button id="delete-session" type="button" class="secondary">Delete session</button>
+      </form>
+      <p id="status" role="status" aria-live="polite"></p>
+      <section aria-labelledby="history-heading">
+        <h2 id="history-heading">Diagnostic history</h2>
+        <p>Oldest first. Update the evidence to answer questions; agent mode also accepts follow-ups. Example buttons load evidence but never start inference.</p>
+        <div id="history"></div>
+      </section>
+    </main>
+  </body>
+</html>

@@ -281,3 +281,9 @@ opt-in-live-deploy
 ```
 
 The selected option was to implement an explicit manual deployment opt-in for the existing anonymous Turnstile-protected agent. The form stated that this implementation step would not deploy or make billable model calls.
+
+## 34. Conversation-first home
+
+```text
+lets move the current page to be a subpage, lets create a main page that looks more like an agent/conversational
+```

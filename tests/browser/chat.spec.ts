@@ -127,17 +127,17 @@ async function mockAgent(page: Page, options: MockOptions = {}) {
 }
 
 async function selectAgent(page: Page, title = "Case-sensitive KV alias") {
-  await page.goto("/");
+  await page.goto("/workbench/");
   await expect(page.locator("#mode")).toBeEnabled();
   await page.locator("#mode").selectOption("agent");
   await page.getByRole("button", { name: title, exact: true }).click();
   await expect.poll(() => page.evaluate("Boolean(window.__widget)")).toBe(true);
 }
 
-async function verify(page: Page) {
+async function verify(page: Page, buttonName = "Run agent") {
   await page.evaluate("window.__widget.callback('fixture-token')");
   await expect(
-    page.getByRole("button", { name: "Run agent", exact: true }),
+    page.getByRole("button", { name: buttonName, exact: true }),
   ).toBeEnabled();
 }
 
@@ -153,7 +153,7 @@ test("real local preview persists evidence, exports an admin summary, and delete
     )
       aiRequests.push(request.url());
   });
-  await page.goto("/");
+  await page.goto("/workbench/");
   await expect(page.locator("#mode")).toBeEnabled();
   await expect(page.locator('#mode option[value="agent"]')).toBeDisabled();
   await page
@@ -278,7 +278,7 @@ test("verification and budget failures stay visible without mock diagnostic fall
 
 test("unavailable widget fails closed", async ({ page }) => {
   const submitted = await mockAgent(page, { scriptFails: true });
-  await page.goto("/");
+  await page.goto("/workbench/");
   await expect(page.locator("#mode")).toBeEnabled();
   await page.locator("#mode").selectOption("agent");
   await expect(page.locator("#status")).toContainText(
@@ -332,4 +332,146 @@ test("unsupported candidate remains an abstention and reset cancels late UI upda
     "aria-busy",
     "false",
   );
+});
+
+test("conversation preview requires context and shares saved evidence and reset with the workbench", async ({
+  page,
+}) => {
+  const modelRequests: string[] = [];
+  const diagnostics: string[] = [];
+  page.on("request", (request) => {
+    if (
+      request.url().includes("challenges.cloudflare.com") ||
+      request.url().endsWith("/api/chat")
+    )
+      modelRequests.push(request.url());
+    if (request.url().endsWith("/api/diagnose"))
+      diagnostics.push(request.url());
+  });
+  await page.goto("/");
+  await expect(page.locator("#message")).toBeEnabled();
+  await expect(page.locator("#mode")).toHaveValue("deterministic");
+  await page.locator("#message").fill("My staging binding is missing.");
+  await page
+    .getByRole("button", { name: "Inspect evidence", exact: true })
+    .click();
+  await expect(page.locator("#status")).toContainText(
+    "No diagnosis was requested",
+  );
+  await expect(page.locator("#deployment-context")).toHaveAttribute("open", "");
+  expect(diagnostics).toHaveLength(0);
+  await page
+    .getByRole("button", { name: "Staging binding not inherited", exact: true })
+    .click();
+  const error = await page.locator("#error").inputValue();
+  await page.locator("#error").fill("");
+  await page.locator("#message").fill(error);
+  await page
+    .getByRole("button", { name: "Inspect evidence", exact: true })
+    .click();
+  await expect(page.locator("#history article")).toHaveCount(1);
+  await expect(page.locator(".user-message")).toContainText(error);
+  await expect(page.locator("#history .badge")).toContainText("no AI");
+  await expect(page.locator("#message")).toHaveValue("");
+  await expect(page.locator("#deployment-context")).not.toHaveAttribute(
+    "open",
+    "",
+  );
+  await page.getByRole("link", { name: /Evidence workbench/ }).click();
+  await expect(page).toHaveURL(/\/workbench\/$/);
+  await expect(
+    page.getByRole("heading", { name: "Evidence workbench", exact: true }),
+  ).toBeVisible();
+  await expect(page.locator("#history article")).toHaveCount(1);
+  await expect(page.getByPlaceholder("CACHE")).toHaveValue("CACHE");
+  await page.getByRole("link", { name: "Conversation", exact: true }).click();
+  await expect(page.locator("#history article")).toHaveCount(1);
+  await page.route("**/api/health", (route) =>
+    route.fulfill({ json: { inferenceEnabled: true } }),
+  );
+  await page.reload();
+  await expect(page.locator("#message")).toBeEnabled();
+  await expect(page.locator("#mode")).toHaveValue("deterministic");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator("#deployment-context > summary").click();
+  expect(
+    await page.evaluate<boolean>(
+      "document.documentElement.scrollWidth <= window.innerWidth",
+    ),
+  ).toBe(true);
+  await page.getByRole("button", { name: /New conversation/ }).click();
+  await expect(page.locator("#history article")).toHaveCount(0);
+  await expect(page.locator("#welcome")).toBeVisible();
+  await expect(page.locator("#configuration")).toHaveValue("");
+  await page.getByRole("link", { name: /Evidence workbench/ }).click();
+  await expect(page.locator("#history article")).toHaveCount(0);
+  expect(modelRequests).toEqual([]);
+});
+
+test("conversation agent preserves first-message retries, unverified follow-ups and restored turns", async ({
+  page,
+}) => {
+  const submitted = await mockAgent(page);
+  let interrupted: (typeof submitted)[number] | undefined;
+  await page.route("**/api/chat", async (route) => {
+    if (!interrupted) {
+      interrupted = route.request().postDataJSON();
+      return route.abort("failed");
+    }
+    await route.fallback();
+  });
+  await page.goto("/");
+  await expect(page.locator("#mode")).toBeEnabled();
+  await expect(page.locator("#mode")).toHaveValue("agent");
+  await page
+    .getByRole("button", { name: "Case-sensitive KV alias", exact: true })
+    .click();
+  const error = await page.locator("#error").inputValue();
+  await page.locator("#deployment-context > summary").click();
+  await page.locator("#error").fill("");
+  await page.locator("#message").fill(error);
+  await expect.poll(() => page.evaluate("Boolean(window.__widget)")).toBe(true);
+  await expect(
+    page.getByRole("button", { name: "Send message", exact: true }),
+  ).toBeDisabled();
+  expect(submitted).toHaveLength(0);
+  await verify(page, "Send message");
+  await page.getByRole("button", { name: "Send message", exact: true }).click();
+  await expect(page.locator("#status")).toContainText("Failed to fetch");
+  await expect(page.locator("#message")).toHaveValue(error);
+  await page.getByRole("button", { name: "Send message", exact: true }).click();
+  await expect(page.locator("#history article")).toHaveCount(1);
+  expect(submitted[0]).toMatchObject({
+    id: interrupted?.id,
+    input: { error },
+    message: "",
+  });
+  await expect(page.locator(".user-message")).toContainText(error);
+  await expect(page.locator("#message")).toHaveValue("");
+  await page.locator(".response-details > summary").click();
+  await expect(page.getByText(/Gemma proposed missing_binding/)).toBeVisible();
+  await expect(page.locator("#history")).toContainText("parsed_configuration");
+  await page
+    .locator("#message")
+    .fill("I checked aliases. <img src=x onerror=window.__injected=true>");
+  await page.locator("#deployment-context > summary").click();
+  await page.locator("#configuration").fill('{"name":"updated-demo"}');
+  await page.getByRole("button", { name: "Send message", exact: true }).click();
+  await expect(page.locator("#history article")).toHaveCount(2);
+  expect(submitted[1]).toMatchObject({
+    input: { error, configuration: '{"name":"updated-demo"}' },
+    message: "I checked aliases. <img src=x onerror=window.__injected=true>",
+  });
+  await expect(page.locator(".user-message").last()).toContainText(
+    "Unverified follow-up",
+  );
+  await expect(page.locator("#history img")).toHaveCount(0);
+  expect(await page.evaluate("Boolean(window.__injected)")).toBe(false);
+  await page.reload();
+  await expect(page.locator("#history article")).toHaveCount(2);
+  await expect(page.locator("#message")).toHaveValue("");
+  await expect(
+    page.getByRole("button", { name: "Send message", exact: true }),
+  ).toBeEnabled();
+  expect(submitted).toHaveLength(2);
 });

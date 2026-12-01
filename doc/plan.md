@@ -120,7 +120,7 @@ Each phase depends on the applicable earlier phases. Owner labels distinguish im
 
 **Access decision settled:** anonymous public demo with Turnstile, not a reviewer allowlist. Cookie-bound nonce/hostname/action/freshness checks and a global token-hash claim precede authorization. Real-widget verification is user-reported working after the deployed loader/backend fixes; individual grant/reload/reset summaries were not supplied.
 
-**Widget/chat implementation completed:** mode-aware known scenarios share the private CLI's registry; cookie-owned HTTP chat uses the existing agent/authorization/budget guards. Preview remains available without AI. Chromium checks cover a real local preview/DO flow plus mocked widget/agent behavior, not deployed inference. The default flag remains false.
+**Widget/chat implementation completed:** mode-aware known scenarios share the private CLI's registry; cookie-owned HTTP chat uses existing agent/authorization/budget guards. A new conversation-first `/` and preserved `/workbench/` share session/history/reset. Root has user/assistant bubbles and collapsible structured context/checks, not a new unstructured-intake model. Preview stays explicitly no-AI; Chromium covers real local cross-page state plus mocked widget/agent behavior, not deployed inference. The source flag remains false.
 
 **Next demo work:** merge/review the default-off manual live opt-in, then separately approve a bounded deployed-binding/browser check and disable again. Live mode permits anonymous verified visitors within existing caps; it is not a private or automatically expiring window. No deployment/model spend was authorized in the implementation step. Finish remaining release/observability gates before claiming live status. No model-selection decision or broad corpus expansion blocks the curated demo.
 
@@ -145,8 +145,8 @@ Each phase depends on the applicable earlier phases. Owner labels distinguish im
 
 Keep the demo fixture-focused, with no customer-data or production-support promise. Session ownership, redaction, read-only execution, inference limits, and the kill switch still matter. Turnstile is the selected public access control. A reviewer-only Access deployment is not the chosen path.
 
-43. [x] **Implementation:** Build labeled preview/agent modes, fixture buttons, pasted evidence, structured follow-ups, and visible bounded-request progress. This is buffered HTTP, not streaming.
-44. [x] **Implementation:** Show evidence/routing, questions, candidate abstention/provenance, actual tool sequence/usage, and copy/download admin summaries.
+43. [x] **Implementation:** Labeled preview/agent modes, examples, structured evidence/follow-ups, and bounded-request progress. Chat-first `/` adds a composer/timeline/context disclosure; old UI moves to `/workbench/`. Both share state and guarded buffered HTTP, not streaming.
+44. [x] **Implementation:** Evidence/routing, questions, candidate abstention/provenance, actual tool sequence/usage, and summary exports remain available. The chat surface collapses detailed evidence/checks, keeps routing/next steps visible, and escapes user/model text.
 45. [x] **Implementation:** Label synthetic examples, unsupported cases, candidate-only classification, and advisory/read-only scope. No automatic mock/preview fallback.
 46. [x] **Implementation:** Warn against real secrets; redact before server persistence/inference and restore sanitized evidence after save. Detection remains explicitly incomplete.
 47. [x] **Implementation:** Apply secure cookies, server-derived ownership, same-origin JSON validation, and strict submission schemas to state/chat. No streaming/WebSocket endpoint is introduced.
